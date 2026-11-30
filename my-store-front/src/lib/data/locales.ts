@@ -1,0 +1,32 @@
+"use server"
+
+import { sdk } from "@lib/config"
+import { getCacheOptions } from "./cookies"
+
+export type Locale = {
+  code: string
+  name: string
+}
+
+/**
+ * Fetches available locales from the backend.
+ * Returns null if the endpoint returns 404 (locales not configured).
+ */
+const LOCALES_REVALIDATE_SECONDS = Number(
+  process.env.LOCALES_REVALIDATE_SECONDS ?? 3600
+)
+
+export const listLocales = async (): Promise<Locale[] | null> => {
+  const next = {
+    ...(await getCacheOptions("locales")),
+    revalidate: LOCALES_REVALIDATE_SECONDS,
+  }
+
+  return sdk.client
+    .fetch<{ locales: Locale[] }>(`/store/locales`, {
+      method: "GET",
+      next,
+    })
+    .then(({ locales }) => locales)
+    .catch(() => null)
+}

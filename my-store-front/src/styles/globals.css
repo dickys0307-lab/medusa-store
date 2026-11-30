@@ -1,0 +1,228 @@
+@import "tailwindcss/base";
+@import "tailwindcss/components";
+@import "tailwindcss/utilities";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  ::selection {
+    background-color: rgba(219, 161, 44, 0.28);
+    color: #0f3b59;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer utilities {
+  /* Chrome, Safari and Opera */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none; /* IE and Edge */
+    scrollbar-width: none; /* Firefox */
+  }
+
+  input:focus ~ label,
+  input:not(:placeholder-shown) ~ label {
+    @apply -translate-y-2 text-xsmall-regular;
+  }
+
+  input:focus ~ label {
+    @apply left-0;
+  }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  textarea:-webkit-autofill:hover,
+  textarea:-webkit-autofill:focus,
+  select:-webkit-autofill,
+  select:-webkit-autofill:hover,
+  select:-webkit-autofill:focus {
+    border: 1px solid #212121;
+    -webkit-text-fill-color: #212121;
+    -webkit-box-shadow: 0 0 0px 1000px #fff inset;
+    transition: background-color 5000s ease-in-out 0s;
+  }
+
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-results-button,
+  input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+  }
+}
+
+@layer components {
+  .content-container {
+    @apply max-w-[1440px] w-full mx-auto px-6;
+  }
+
+  .contrast-btn {
+    @apply px-4 py-2 border border-black rounded-full hover:bg-black hover:text-white transition-colors duration-200 ease-in;
+  }
+
+  .text-xsmall-regular {
+    @apply text-[10px] leading-4 font-normal;
+  }
+
+  .text-small-regular {
+    @apply text-xs leading-5 font-normal;
+  }
+
+  .text-small-semi {
+    @apply text-xs leading-5 font-semibold;
+  }
+
+  .text-base-regular {
+    @apply text-sm leading-6 font-normal;
+  }
+
+  .text-base-semi {
+    @apply text-sm leading-6 font-semibold;
+  }
+
+  .text-large-regular {
+    @apply text-base leading-6 font-normal;
+  }
+
+  .text-large-semi {
+    @apply text-base leading-6 font-semibold;
+  }
+
+  .text-xl-regular {
+    @apply text-2xl leading-[36px] font-normal;
+  }
+
+  .text-xl-semi {
+    @apply text-2xl leading-[36px] font-semibold;
+  }
+
+  .text-2xl-regular {
+    @apply text-[30px] leading-[48px] font-normal;
+  }
+
+  .text-2xl-semi {
+    @apply text-[30px] leading-[48px] font-semibold;
+  }
+
+  .text-3xl-regular {
+    @apply text-[32px] leading-[44px] font-normal;
+  }
+
+  .text-3xl-semi {
+    @apply text-[32px] leading-[44px] font-semibold;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Brand primitives — strict navy + golden yellow on pure white.       */
+  /* ------------------------------------------------------------------ */
+  .brand-card {
+    @apply rounded-[22px] border border-[#E2E8F0] bg-white p-6 shadow-[0_18px_44px_-38px_rgba(15,59,89,0.45)] small:p-8;
+  }
+
+  .brand-card-flat {
+    @apply rounded-[22px] border border-[#E2E8F0] bg-white;
+  }
+
+  .brand-eyebrow {
+    @apply inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.26em] text-[#0F3B59];
+  }
+
+  .brand-badge-gold {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-[#FDF3DE] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A6414];
+  }
+
+  .brand-badge-navy {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-[#EAF1F7] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#0F3B59];
+  }
+
+  .brand-button-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-circle bg-[#0F3B59] px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-white shadow-[0_18px_32px_-22px_rgba(15,59,89,0.85)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#0B2E45];
+  }
+
+  .brand-button-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-circle border border-[#0F3B59]/25 bg-white px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#0F3B59] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#0F3B59] hover:bg-[#0F3B59] hover:text-white;
+  }
+
+  .brand-link {
+    @apply text-[#0F3B59] underline decoration-[#DBA12C] decoration-2 underline-offset-4 transition-colors hover:text-[#8A6414];
+  }
+
+  .brand-field {
+    @apply h-11 w-full rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm text-[#0F3B59] transition-colors placeholder:text-[#94A3B8] focus:border-[#0F3B59] focus:outline-none focus:ring-1 focus:ring-[#0F3B59];
+  }
+}
+
+/* Elegant navy/gold skeleton shimmer used across loading states. */
+@keyframes brand-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@layer utilities {
+  .brand-skeleton {
+    @apply relative overflow-hidden rounded-lg bg-[#EAF1F7];
+  }
+
+  .brand-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(219, 161, 44, 0.22) 45%,
+      rgba(219, 161, 44, 0.32) 50%,
+      rgba(219, 161, 44, 0.22) 55%,
+      transparent 100%
+    );
+    transform: translateX(-100%);
+    animation: brand-shimmer 1.8s ease-in-out infinite;
+  }
+
+  .brand-skeleton-navy {
+    @apply relative overflow-hidden rounded-lg bg-[#E2E8F0];
+  }
+
+  .brand-skeleton-navy::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(15, 59, 89, 0.08) 45%,
+      rgba(15, 59, 89, 0.14) 50%,
+      rgba(15, 59, 89, 0.08) 55%,
+      transparent 100%
+    );
+    transform: translateX(-100%);
+    animation: brand-shimmer 1.8s ease-in-out infinite;
+  }
+}

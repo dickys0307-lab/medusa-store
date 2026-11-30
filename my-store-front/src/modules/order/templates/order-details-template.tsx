@@ -1,0 +1,110 @@
+"use client"
+
+import { HttpTypes } from "@medusajs/types"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import Help from "@modules/order/components/help"
+import Items from "@modules/order/components/items"
+import OrderDetails from "@modules/order/components/order-details"
+import OrderSummary from "@modules/order/components/order-summary"
+import ShippingDetails from "@modules/order/components/shipping-details"
+import PaymentDetails from "@modules/order/components/payment-details"
+import React from "react"
+
+type OrderDetailsTemplateProps = {
+  order: HttpTypes.StoreOrder
+}
+
+const ArrowLeftIcon = () => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    <path d="M19 12H5M11 18l-6-6 6-6" />
+  </svg>
+)
+
+const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
+  order,
+}) => {
+  const itemCount =
+    order.items?.reduce((acc, item) => acc + item.quantity, 0) ?? 0
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4 small:flex-row small:items-end small:justify-between">
+        <div>
+          <span className="brand-eyebrow">My account</span>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#0F3B59] small:text-3xl">
+            Order #{order.display_id}
+          </h1>
+          <p className="mt-1 text-sm text-[#5B7080]">
+            Placed on {new Date(order.created_at).toDateString()}
+          </p>
+        </div>
+
+        <LocalizedClientLink
+          href="/account/orders"
+          prefetch
+          className="inline-flex w-fit items-center gap-2 rounded-circle border border-[#0F3B59]/25 bg-white px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F3B59] transition-colors hover:border-[#0F3B59] hover:bg-[#0F3B59] hover:text-white"
+          data-testid="back-to-overview-button"
+        >
+          <ArrowLeftIcon />
+          Back to orders
+        </LocalizedClientLink>
+      </div>
+
+      <div
+        className="grid grid-cols-1 gap-6 small:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] small:items-start"
+        data-testid="order-details-container"
+      >
+        <div className="flex flex-col gap-6">
+          <section className="brand-card overflow-hidden !p-0">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] px-6 py-5 small:px-8">
+              <div>
+                <span className="brand-eyebrow">Items</span>
+                <h2 className="mt-1 text-xl font-semibold text-[#0F3B59]">
+                  Order contents
+                </h2>
+              </div>
+              <span className="brand-badge-navy">
+                {itemCount} {itemCount === 1 ? "item" : "items"}
+              </span>
+            </div>
+            <div className="px-6 py-2 small:px-8">
+              <Items order={order} />
+            </div>
+          </section>
+
+          <section className="brand-card">
+            <OrderDetails order={order} showStatus />
+          </section>
+
+          <div className="grid grid-cols-1 gap-6 xsmall:grid-cols-2">
+            <section className="brand-card">
+              <ShippingDetails order={order} />
+            </section>
+            <section className="brand-card">
+              <PaymentDetails order={order} />
+            </section>
+          </div>
+        </div>
+
+        <aside className="flex flex-col gap-6 small:sticky small:top-24">
+          <section className="brand-card">
+            <OrderSummary order={order} />
+          </section>
+          <Help />
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+export default OrderDetailsTemplate

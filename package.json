@@ -1,0 +1,30 @@
+{
+  "name": "my-store",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Root workspace for the my-store monorepo: Medusa backend (my-store-backend, managed with pnpm) and Next.js storefront (my-store-front, managed with Yarn 4). The root only orchestrates; each app keeps its own package manager so dependency trees never mix.",
+  "scripts": {
+    "dev": "concurrently -n backend,frontend -c blue,green \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "dev:backend": "pnpm --dir my-store-backend dev",
+    "dev:frontend": "npm run dev --prefix my-store-front",
+    "build": "npm run build:backend && npm run build:frontend",
+    "build:backend": "pnpm --dir my-store-backend build",
+    "build:frontend": "npm run build --prefix my-store-front",
+    "lint": "npm run lint:backend && npm run lint:frontend",
+    "lint:backend": "pnpm --dir my-store-backend lint",
+    "lint:frontend": "npm run lint --prefix my-store-front",
+    "seed": "pnpm --dir my-store-backend run backend:seed",
+    "seed:shipping": "pnpm --dir my-store-backend/apps/backend run seed:indonesia-shipping",
+    "seed:midtrans": "pnpm --dir my-store-backend/apps/backend run seed:midtrans",
+    "install:all": "npm run install:root && npm run install:backend && npm run install:frontend",
+    "install:root": "npm install",
+    "install:backend": "pnpm --dir my-store-backend install",
+    "install:frontend": "node ./my-store-front/.yarn/releases/yarn-4.12.0.cjs --cwd my-store-front install --no-immutable"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=22.22.0"
+  }
+}

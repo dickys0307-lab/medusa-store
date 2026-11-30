@@ -1,0 +1,13 @@
+﻿# Blokir semua file environment rahasia
+.env
+.env.*
+!.env.example
+!.env.local.example
+
+# Blokir folder berat / hasil build
+node_modules/
+.next/
+.medusa/
+dist/
+build/
+*.log
