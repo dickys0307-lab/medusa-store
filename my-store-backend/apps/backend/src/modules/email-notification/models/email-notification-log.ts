@@ -6,9 +6,10 @@ import { model } from "@medusajs/framework/utils"
  * It doubles as the audit trail shown on the Admin "Email Notifications" page
  * (http://localhost:9000/app/notifications) and drives the manual test button.
  *
- * type: "order_placed" | "payment_captured" | "abandoned_cart" | "sample"
+ * type: "order_placed" | "payment_captured" | "order_shipped"
+ *       | "return_processed" | "refund_processed" | "abandoned_cart" | "sample"
  * status: "sent" | "failed"
- * reference_type: "order" | "cart" | null
+ * reference_type: "order" | "return" | "refund" | "cart" | null
  */
 const EmailNotificationLog = model.define("email_notification_log", {
   id: model.id().primaryKey(),

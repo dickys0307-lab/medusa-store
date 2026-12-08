@@ -20,6 +20,7 @@ export type RajaOngkirErrorKind =
   | "timeout"
   | "upstream"
   | "invalid_response"
+  | "unsupported"
 
 export class RajaOngkirError extends Error {
   readonly kind: RajaOngkirErrorKind
@@ -126,8 +127,10 @@ interface CachedEntry<T> {
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000
 const CACHE_MAX_ENTRIES = 100
+const TRACKING_CACHE_TTL_MS = 5 * 60 * 1000
 
 const locationCache = new Map<string, CachedEntry<unknown>>()
+const trackingCache = new Map<string, CachedEntry<unknown>>()
 
 const idSchema = z.string().regex(/^\d{1,10}$/, "ID harus berupa angka.")
 const courierSchema = z.string().regex(/^[a-z0-9-]{2,24}$/, "Kode kurir tidak valid.")
@@ -521,6 +524,7 @@ const cacheSet = (key: string, value: unknown): void => {
 
 export const clearRajaOngkirCache = (): void => {
   locationCache.clear()
+  trackingCache.clear()
 }
 
 export async function getProvinces(): Promise<RajaOngkirProvince[]> {
@@ -1147,6 +1151,171 @@ export async function calculateShippingCost(
   }
 }
 
+export interface WaybillManifest {
+  date: string
+  description: string
+  location: string
+}
+
+export interface WaybillTrackingResult {
+  awb: string
+  courier: string
+  status: string
+  delivered: boolean
+  manifests: WaybillManifest[]
+}
+
+const waybillSchema = z
+  .string()
+  .trim()
+  .min(3, "Nomor resi minimal 3 karakter.")
+  .max(64, "Nomor resi maksimal 64 karakter.")
+  .regex(/^[A-Za-z0-9-]+$/, "Nomor resi hanya boleh berisi huruf, angka, dan tanda hubung.")
+
+const toRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+
+const trackingCacheGet = <T>(key: string): T | undefined => {
+  const entry = trackingCache.get(key)
+  if (!entry) {
+    return undefined
+  }
+
+  if (entry.expiresAt <= Date.now()) {
+    trackingCache.delete(key)
+    return undefined
+  }
+
+  return entry.value as T
+}
+
+const trackingCacheSet = (key: string, value: unknown): void => {
+  trackingCache.delete(key)
+  trackingCache.set(key, {
+    value,
+    expiresAt: Date.now() + TRACKING_CACHE_TTL_MS,
+  })
+
+  while (trackingCache.size > CACHE_MAX_ENTRIES) {
+    const oldest = trackingCache.keys().next()
+    if (oldest.done) {
+      break
+    }
+    trackingCache.delete(oldest.value)
+  }
+}
+
+const DELIVERED_HINTS =
+  /delivered|diterima|terkirim|tuntas|sampai tujuan|success|sukses|received/i
+
+/**
+ * Tolerant parser for the Komerce waybill-tracking response. Komerce has used
+ * a couple of shapes over time (a flat `data` object, or `data.summary` +
+ * `data.detail`), so we accept all of them and normalise to one structure.
+ */
+const parseWaybillTracking = (
+  payload: unknown,
+  awb: string,
+  courier: string
+): WaybillTrackingResult => {
+  const root = toRecord(payload)
+  const nestedSummary = toRecord(root.summary)
+  const summary = Object.keys(nestedSummary).length > 0 ? nestedSummary : root
+
+  const rawManifests =
+    root.detail ??
+    root.manifests ??
+    root.history ??
+    summary.detail ??
+    summary.manifests ??
+    summary.history ??
+    []
+
+  const manifests = normalizeArray(rawManifests)
+    .map((entry) => ({
+      date: asString(
+        entry.date ?? entry.manifest_date ?? entry.datetime ?? entry.time
+      ),
+      description: asString(
+        entry.desc ??
+          entry.description ??
+          entry.manifest_description ??
+          entry.status ??
+          entry.note
+      ),
+      location: asString(
+        entry.location ?? entry.city ?? entry.manifest_location ?? entry.branch
+      ),
+    }))
+    .filter((manifest) => manifest.date.length > 0 || manifest.description.length > 0)
+
+  const status = asString(
+    summary.status ??
+      summary.desc ??
+      summary.description ??
+      manifests[0]?.description ??
+      ""
+  )
+
+  const delivered =
+    DELIVERED_HINTS.test(status) ||
+    manifests.some((manifest) => DELIVERED_HINTS.test(manifest.description))
+
+  return { awb, courier, status, delivered, manifests }
+}
+
+/**
+ * Looks up the live courier manifest for a waybill. Only available on the
+ * Komerce RajaOngkir plan; Starter throws `unsupported` so callers can fall
+ * back to the official courier tracking URL. Results are cached in-memory for
+ * a few minutes to stay friendly with upstream rate limits.
+ */
+export async function trackWaybill(input: {
+  awb: string
+  courier: string
+}): Promise<WaybillTrackingResult> {
+  const parsedAwb = waybillSchema.safeParse(String(input.awb ?? ""))
+  if (!parsedAwb.success) {
+    throw new RajaOngkirError("validation", formatZodError(parsedAwb.error))
+  }
+
+  const parsedCourier = courierSchema.safeParse(
+    String(input.courier ?? "").trim().toLowerCase()
+  )
+  if (!parsedCourier.success) {
+    throw new RajaOngkirError("validation", "Kode kurir tidak valid.")
+  }
+
+  if (!isRajaOngkirKomerce()) {
+    throw new RajaOngkirError(
+      "unsupported",
+      "Pelacakan otomatis hanya tersedia pada akun RajaOngkir Komerce."
+    )
+  }
+
+  const awb = parsedAwb.data
+  const courier = parsedCourier.data
+  const cacheKey = `tracking:${cacheNamespace()}:${courier}:${awb.toUpperCase()}`
+  const cached = trackingCacheGet<WaybillTrackingResult>(cacheKey)
+  if (cached) {
+    return cached
+  }
+
+  const payload = await requestRajaOngkir<NormalizedPayload>({
+    method: "POST",
+    path: "/track/waybill",
+    form: { awb, courier },
+    attempts: 2,
+  })
+
+  const result = parseWaybillTracking(payloadItems(payload), awb, courier)
+  trackingCacheSet(cacheKey, result)
+
+  return result
+}
+
 export interface HttpErrorResponse {
   status: number
   body: {
@@ -1170,6 +1339,8 @@ export function toHttpError(error: unknown): HttpErrorResponse {
         return { status: 502, body: { code: "rajaongkir_upstream_error", message: error.message } }
       case "invalid_response":
         return { status: 502, body: { code: "rajaongkir_invalid_response", message: error.message } }
+      case "unsupported":
+        return { status: 501, body: { code: "rajaongkir_tracking_unsupported", message: error.message } }
     }
   }
 

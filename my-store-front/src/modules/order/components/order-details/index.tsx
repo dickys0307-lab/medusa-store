@@ -2,20 +2,12 @@ import { HttpTypes } from "@medusajs/types"
 
 import { BRAND_SLATE, BRAND_WARM_GRAY } from "@lib/brand"
 import { convertToLocale } from "@lib/util/money"
+import OrderStatusBadge from "@modules/common/components/order-status-badge"
+import { getCustomerOrderStatus } from "@lib/util/order-status"
 
 type OrderDetailsProps = {
   order: HttpTypes.StoreOrder
   showStatus?: boolean
-}
-
-const formatStatus = (str?: string) => {
-  if (!str) {
-    return "Pending"
-  }
-
-  const formatted = str.split("_").join(" ")
-
-  return formatted.slice(0, 1).toUpperCase() + formatted.slice(1)
 }
 
 const DetailItem = ({
@@ -85,19 +77,11 @@ const OrderDetails = ({ order, showStatus }: OrderDetailsProps) => {
       </div>
 
       {showStatus && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          <span className="brand-badge-navy">
-            Fulfillment:{" "}
-            <span data-testid="order-status">
-              {formatStatus(order.fulfillment_status)}
-            </span>
-          </span>
-          <span className="brand-badge-gold">
-            Payment:{" "}
-            <span data-testid="order-payment-status">
-              {formatStatus(order.payment_status)}
-            </span>
-          </span>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <OrderStatusBadge
+            status={getCustomerOrderStatus(order)}
+            data-testid="order-status-badge"
+          />
         </div>
       )}
 

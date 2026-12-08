@@ -3,6 +3,7 @@ import React, { Suspense } from "react"
 import ImageGallery from "@modules/products/components/image-gallery"
 import ProductActions from "@modules/products/components/product-actions"
 import ProductOnboardingCta from "@modules/products/components/product-onboarding-cta"
+import ProductReviews from "@modules/products/components/product-reviews"
 import ProductTabs from "@modules/products/components/product-tabs"
 import RelatedProducts from "@modules/products/components/related-products"
 import ProductInfo from "@modules/products/templates/product-info"
@@ -64,6 +65,15 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
             <ProductTabs product={product} />
             <ProductOnboardingCta />
           </div>
+        </div>
+      </div>
+
+      <div
+        className="content-container border-t border-[#E2E8F0] pb-12 pt-10 small:pb-16 small:pt-14"
+        data-testid="product-reviews-container"
+      >
+        <div className="mx-auto max-w-[1120px]">
+          <ProductReviews productId={product.id} />
         </div>
       </div>
 

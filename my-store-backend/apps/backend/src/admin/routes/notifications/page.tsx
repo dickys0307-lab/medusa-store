@@ -65,6 +65,9 @@ export const config = defineRouteConfig({
 const TYPE_LABEL: Record<string, string> = {
   order_placed: "Order Dibuat",
   payment_captured: "Pembayaran Lunas",
+  order_shipped: "Pesanan Dikirim",
+  return_processed: "Retur Diproses",
+  refund_processed: "Refund Diproses",
   abandoned_cart: "Belum Checkout",
   sample: "Uji Coba",
 }
@@ -111,6 +114,8 @@ const NotificationsPage = () => {
   const [type, setType] = useState<string>("sample")
   const [to, setTo] = useState("")
   const [referenceId, setReferenceId] = useState("")
+  const [secondaryId, setSecondaryId] = useState("")
+  const [stage, setStage] = useState<"requested" | "received">("requested")
 
   const notificationsQuery = useQuery({
     queryKey: ["email-notifications"],
@@ -128,6 +133,8 @@ const NotificationsPage = () => {
     setType("sample")
     setTo("")
     setReferenceId("")
+    setSecondaryId("")
+    setStage("requested")
   }
 
   const testMutation = useMutation({
@@ -161,25 +168,52 @@ const NotificationsPage = () => {
     if (to.trim()) {
       payload.to = to.trim()
     }
-    if (type === "order_placed") {
+
+    if (type === "order_placed" || type === "order_shipped" || type === "return_processed") {
       payload.order_id = referenceId.trim()
-    } else if (type === "payment_captured") {
+    } else if (type === "payment_captured" || type === "refund_processed") {
       payload.payment_id = referenceId.trim()
     } else if (type === "abandoned_cart") {
       if (referenceId.trim()) {
         payload.cart_id = referenceId.trim()
       }
     }
+
+    if (type === "order_shipped" && secondaryId.trim()) {
+      payload.fulfillment_id = secondaryId.trim()
+    }
+
+    if (type === "return_processed") {
+      if (secondaryId.trim()) {
+        payload.return_id = secondaryId.trim()
+      }
+      payload.stage = stage
+    }
+
     testMutation.mutate(payload)
   }
 
   const referenceLabel =
-    type === "order_placed"
+    type === "order_placed" || type === "order_shipped" || type === "return_processed"
       ? "Order ID"
-      : type === "payment_captured"
+      : type === "payment_captured" || type === "refund_processed"
       ? "Payment ID"
       : type === "abandoned_cart"
       ? "Cart ID (opsional)"
+      : null
+
+  const referencePlaceholder =
+    type === "payment_captured" || type === "refund_processed"
+      ? "mis. pay_01H..."
+      : type === "abandoned_cart"
+      ? "Kosongkan untuk memeriksa semua cart"
+      : "mis. order_01H..."
+
+  const secondaryLabel =
+    type === "order_shipped"
+      ? "Fulfillment ID (opsional)"
+      : type === "return_processed"
+      ? "Return ID (opsional)"
       : null
 
   return (
@@ -188,8 +222,9 @@ const NotificationsPage = () => {
         <div>
           <Heading level="h1">Notifikasi Email</Heading>
           <Text className="mt-1" size="small" leading="compact">
-            Riwayat email otomatis (order dibuat, pembayaran lunas, pengingat
-            belum checkout) dan tombol uji kirim langsung dari dashboard.
+            Riwayat email otomatis (order dibuat, pembayaran lunas, pesanan
+            dikirim, retur/refund diproses, pengingat belum checkout) dan tombol
+            uji kirim langsung dari dashboard.
           </Text>
         </div>
         <Button size="small" variant="primary" onClick={() => setOpen(true)}>
@@ -306,6 +341,15 @@ const NotificationsPage = () => {
                     <Select.Item value="payment_captured">
                       {TYPE_LABEL.payment_captured}
                     </Select.Item>
+                    <Select.Item value="order_shipped">
+                      {TYPE_LABEL.order_shipped} — resi &amp; kurir
+                    </Select.Item>
+                    <Select.Item value="return_processed">
+                      {TYPE_LABEL.return_processed}
+                    </Select.Item>
+                    <Select.Item value="refund_processed">
+                      {TYPE_LABEL.refund_processed}
+                    </Select.Item>
                     <Select.Item value="abandoned_cart">
                       {TYPE_LABEL.abandoned_cart} — picu pengecekan manual
                     </Select.Item>
@@ -322,13 +366,47 @@ const NotificationsPage = () => {
                     id="en-reference"
                     value={referenceId}
                     onChange={(event) => setReferenceId(event.target.value)}
-                    placeholder={
-                      type === "order_placed"
-                        ? "mis. order_01H..."
-                        : type === "payment_captured"
-                        ? "mis. pay_01H..."
-                        : "Kosongkan untuk memeriksa semua cart"
+                    placeholder={referencePlaceholder}
+                  />
+                </div>
+              )}
+
+              {type === "return_processed" && (
+                <div className="flex flex-col gap-y-2">
+                  <Label htmlFor="en-stage" size="small" weight="plus">
+                    Tahap Retur
+                  </Label>
+                  <Select
+                    value={stage}
+                    onValueChange={(value) =>
+                      setStage(value as "requested" | "received")
                     }
+                  >
+                    <Select.Trigger id="en-stage">
+                      <Select.Value />
+                    </Select.Trigger>
+                    <Select.Content>
+                      <Select.Item value="requested">
+                        Diajukan (requested)
+                      </Select.Item>
+                      <Select.Item value="received">
+                        Diterima (received)
+                      </Select.Item>
+                    </Select.Content>
+                  </Select>
+                </div>
+              )}
+
+              {secondaryLabel && (
+                <div className="flex flex-col gap-y-2">
+                  <Label htmlFor="en-secondary" size="small" weight="plus">
+                    {secondaryLabel}
+                  </Label>
+                  <Input
+                    id="en-secondary"
+                    value={secondaryId}
+                    onChange={(event) => setSecondaryId(event.target.value)}
+                    placeholder="Kosongkan untuk memakai data terbaru"
                   />
                 </div>
               )}

@@ -1,9 +1,7 @@
 "use server"
 
 import { sdk } from "@lib/config"
-import { sortProducts } from "@lib/util/sort-products"
 import { HttpTypes } from "@medusajs/types"
-import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
 import { getCacheOptions } from "./cookies"
 import { getRegion, retrieveRegion } from "./regions"
 
@@ -99,69 +97,4 @@ export const listProducts = async ({
         queryParams,
       }
     })
-}
-
-/**
- * Fetches the full catalogue for the active region, sorts it based on the
- * sortBy parameter, then returns the requested page. Paginating the source
- * query (instead of hard-capping it at 100) keeps every published product
- * reachable on the store and collection pages.
- */
-export const listProductsWithSort = async ({
-  page = 0,
-  queryParams,
-  sortBy = "created_at",
-  countryCode,
-}: {
-  page?: number
-  queryParams?: HttpTypes.FindParams & HttpTypes.StoreProductParams
-  sortBy?: SortOptions
-  countryCode: string
-}): Promise<{
-  response: { products: HttpTypes.StoreProduct[]; count: number }
-  nextPage: number | null
-  queryParams?: HttpTypes.FindParams & HttpTypes.StoreProductParams
-}> => {
-  const limit = queryParams?.limit || 12
-
-  const allProducts: HttpTypes.StoreProduct[] = []
-  let count = 0
-  let fetchPage = 1
-
-  while (true) {
-    const { response, nextPage } = await listProducts({
-      pageParam: fetchPage,
-      queryParams: {
-        ...queryParams,
-        limit: 100,
-      },
-      countryCode,
-    })
-
-    allProducts.push(...response.products)
-    count = response.count
-
-    if (!nextPage || response.products.length === 0) {
-      break
-    }
-
-    fetchPage = nextPage
-  }
-
-  const sortedProducts = sortProducts(allProducts, sortBy)
-
-  const offset = (page - 1) * limit
-
-  const nextPage = count > offset + limit ? page + 1 : null
-
-  const paginatedProducts = sortedProducts.slice(offset, offset + limit)
-
-  return {
-    response: {
-      products: paginatedProducts,
-      count,
-    },
-    nextPage,
-    queryParams,
-  }
 }

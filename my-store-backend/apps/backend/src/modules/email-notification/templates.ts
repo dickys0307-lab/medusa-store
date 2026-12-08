@@ -9,6 +9,10 @@
 export const NOTIFICATION_TYPES = [
   "order_placed",
   "payment_captured",
+  "order_shipped",
+  "return_processed",
+  "refund_processed",
+  "dispute_update",
   "abandoned_cart",
   "sample",
 ] as const
@@ -59,6 +63,21 @@ export const formatAmount = (value: number, currencyCode?: string | null): strin
     return formatRupiah(value)
   }
   return `${code.toUpperCase()} ${Math.round(Number.isFinite(value) ? value : 0).toLocaleString("en-US")}`
+}
+
+export const formatDate = (value?: string | null): string => {
+  if (!value) {
+    return ""
+  }
+
+  const date = value instanceof Date ? value : new Date(String(value))
+  return Number.isNaN(date.getTime())
+    ? ""
+    : date.toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
 }
 
 const greeting = (name?: string | null): string => {
@@ -341,7 +360,507 @@ export const renderPaymentCapturedEmail = (
 }
 
 /* -------------------------------------------------------------------------- */
-/* 3. Abandoned cart reminder                                                  */
+/* 3. Order shipped / handed to the courier                                     */
+/* -------------------------------------------------------------------------- */
+
+export type OrderShippedEmailInput = {
+  customer_name?: string | null
+  order_id: string
+  order_display_id?: string | number | null
+  items: OrderLineItem[]
+  courier_name?: string | null
+  service?: string | null
+  tracking_number?: string | null
+  tracking_url?: string | null
+  shipped_at?: string | null
+  currency_code?: string | null
+  orders_url: string
+}
+
+export const renderOrderShippedEmail = (
+  input: OrderShippedEmailInput
+): RenderedEmail => {
+  const orderNumber = `#${input.order_display_id ?? input.order_id}`
+  const currency = input.currency_code ?? "idr"
+  const courier = (input.courier_name ?? "").trim()
+  const service = (input.service ?? "").trim()
+  const courierLabel = [courier, service].filter(Boolean).join(" - ")
+  const trackingNumber = (input.tracking_number ?? "").trim()
+  const trackingUrl = (input.tracking_url ?? "").trim()
+  const shippedDate = formatDate(input.shipped_at)
+
+  const subject = trackingNumber
+    ? `Pesanan ${orderNumber} sudah dikirim — resi ${trackingNumber}`
+    : `Pesanan ${orderNumber} sudah dikirim`
+
+  const trackingRows: Array<{ label: string; value: string; strong?: boolean }> = []
+  if (courierLabel) {
+    trackingRows.push({ label: "Kurir / Layanan", value: escapeHtml(courierLabel), strong: true })
+  }
+  if (trackingNumber) {
+    trackingRows.push({ label: "Nomor Resi", value: escapeHtml(trackingNumber), strong: true })
+  }
+  if (shippedDate) {
+    trackingRows.push({ label: "Tanggal Kirim", value: escapeHtml(shippedDate) })
+  }
+
+  const contentHtml = `
+    <p style="margin:18px 0 0;">${renderStatusPill("Dikirim", BRAND.navy)}</p>
+    ${
+      trackingNumber
+        ? paragraph(
+            "Kabar baik! Pesanan Anda sedang dalam perjalanan. Gunakan nomor resi di bawah untuk melacak posisi paket."
+          )
+        : paragraph(
+            "Kabar baik! Pesanan Anda sedang dalam perjalanan. Nomor resi akan kami infokan menyusul begitu tersedia."
+          )
+    }
+    ${trackingRows.length ? renderSummaryRows(trackingRows) : ""}
+    ${input.items.length ? renderItemRows(input.items, currency) : ""}
+    ${trackingUrl ? renderButton("Lacak Paket", trackingUrl) : ""}
+    ${renderButton("Lihat Pesanan Saya", input.orders_url)}`
+
+  const text = [
+    greeting(input.customer_name),
+    "",
+    `Pesanan ${orderNumber} sudah dikirim.`,
+    courierLabel ? `Kurir / Layanan: ${courierLabel}` : "",
+    trackingNumber ? `Nomor Resi: ${trackingNumber}` : "Nomor resi akan diinfokan menyusul.",
+    shippedDate ? `Tanggal Kirim: ${shippedDate}` : "",
+    "",
+    ...input.items.map(
+      (item) =>
+        `- ${item.title}${item.variant_title ? ` (${item.variant_title})` : ""} x${item.quantity}`
+    ),
+    "",
+    trackingUrl ? `Lacak paket: ${trackingUrl}` : "",
+    `Lihat pesanan: ${input.orders_url}`,
+  ]
+    .filter(Boolean)
+    .join("\n")
+
+  return {
+    subject,
+    text,
+    html: renderLayout({
+      preheader: trackingNumber
+        ? `Pesanan ${orderNumber} dikirim${courierLabel ? ` via ${courierLabel}` : ""} — resi ${trackingNumber}.`
+        : `Pesanan ${orderNumber} sudah dikirim.`,
+      heading: "Pesanan Anda sedang dalam perjalanan",
+      intro:
+        paragraph(greeting(input.customer_name)) +
+        paragraph(
+          `Pesanan <strong>${escapeHtml(orderNumber)}</strong> telah kami serahkan ke kurir.`
+        ),
+      contentHtml,
+    }),
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4. Return processed (requested / received / canceled)                        */
+/* -------------------------------------------------------------------------- */
+
+type ReturnStatusPresentation = {
+  label: string
+  color: string
+  nextStep: string
+}
+
+/** Maps a Medusa `ReturnStatus` (with a stage fallback) to customer-friendly copy. */
+const presentReturnStatus = (
+  status: string | null | undefined,
+  stage: "requested" | "received" | undefined
+): ReturnStatusPresentation => {
+  const normalized = (status ?? stage ?? "").toLowerCase()
+
+  switch (normalized) {
+    case "received":
+    case "partially_received":
+      return {
+        label: "Barang Retur Diterima",
+        color: BRAND.success,
+        nextStep:
+          "Barang retur Anda telah kami terima. Proses pengembalian dana akan segera kami selesaikan.",
+      }
+    case "canceled":
+      return {
+        label: "Retur Dibatalkan",
+        color: BRAND.subtle,
+        nextStep:
+          "Pengajuan retur dibatalkan. Jika ini tidak sesuai harapan Anda, silakan hubungi tim dukungan kami.",
+      }
+    case "open":
+      return {
+        label: "Retur Dibuka",
+        color: BRAND.warning,
+        nextStep:
+          "Pengajuan retur Anda sedang ditinjau oleh tim kami. Kami akan mengabari Anda pada tahap berikutnya.",
+      }
+    case "requested":
+    default:
+      return {
+        label: "Retur Diajukan",
+        color: BRAND.warning,
+        nextStep:
+          "Pengajuan retur Anda telah kami terima dan sedang ditinjau. Kami akan mengabari Anda pada tahap berikutnya.",
+      }
+  }
+}
+
+export type ReturnProcessedEmailInput = {
+  customer_name?: string | null
+  order_id: string
+  order_display_id?: string | number | null
+  status?: string | null
+  stage?: "requested" | "received"
+  items: OrderLineItem[]
+  refund_amount?: number | null
+  currency_code?: string | null
+  orders_url: string
+}
+
+export const renderReturnProcessedEmail = (
+  input: ReturnProcessedEmailInput
+): RenderedEmail => {
+  const orderNumber = `#${input.order_display_id ?? input.order_id}`
+  const currency = input.currency_code ?? "idr"
+  const presentation = presentReturnStatus(input.status, input.stage)
+  const refund = typeof input.refund_amount === "number" ? input.refund_amount : undefined
+  const hasRefund = refund !== undefined && refund > 0
+
+  const subject = `Pembaruan retur pesanan ${orderNumber} — ${presentation.label}`
+
+  const contentHtml = `
+    <p style="margin:18px 0 0;">${renderStatusPill(presentation.label, presentation.color)}</p>
+    ${paragraph(presentation.nextStep)}
+    ${
+      hasRefund
+        ? renderSummaryRows([
+            {
+              label: "Total Dana Kembali",
+              value: escapeHtml(formatAmount(refund as number, currency)),
+              strong: true,
+            },
+          ])
+        : ""
+    }
+    ${input.items.length ? renderItemRows(input.items, currency) : ""}
+    ${renderButton("Lihat Pesanan Saya", input.orders_url)}`
+
+  const text = [
+    greeting(input.customer_name),
+    "",
+    `Pembaruan retur untuk pesanan ${orderNumber}: ${presentation.label}.`,
+    presentation.nextStep,
+    hasRefund ? `Total dana kembali: ${formatAmount(refund as number, currency)}` : "",
+    "",
+    ...input.items.map(
+      (item) =>
+        `- ${item.title}${item.variant_title ? ` (${item.variant_title})` : ""} x${item.quantity}`
+    ),
+    "",
+    `Lihat pesanan: ${input.orders_url}`,
+  ]
+    .filter(Boolean)
+    .join("\n")
+
+  return {
+    subject,
+    text,
+    html: renderLayout({
+      preheader: `Retur pesanan ${orderNumber}: ${presentation.label}.`,
+      heading: "Pembaruan pengajuan retur",
+      intro:
+        paragraph(greeting(input.customer_name)) +
+        paragraph(
+          `Berikut pembaruan untuk pengajuan retur pesanan <strong>${escapeHtml(orderNumber)}</strong>.`
+        ),
+      contentHtml,
+    }),
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5. Refund processed (money returned to the customer)                         */
+/* -------------------------------------------------------------------------- */
+
+export type RefundProcessedEmailInput = {
+  customer_name?: string | null
+  order_id: string
+  order_display_id?: string | number | null
+  refund_amount: number
+  currency_code?: string | null
+  payment_method?: string | null
+  note?: string | null
+  orders_url: string
+}
+
+export const renderRefundProcessedEmail = (
+  input: RefundProcessedEmailInput
+): RenderedEmail => {
+  const orderNumber = `#${input.order_display_id ?? input.order_id}`
+  const currency = input.currency_code ?? "idr"
+  const method = (input.payment_method ?? "").trim()
+  const note = (input.note ?? "").trim()
+
+  const subject = `Dana ${formatAmount(input.refund_amount, currency)} untuk pesanan ${orderNumber} telah dikembalikan`
+
+  const rows: Array<{ label: string; value: string; strong?: boolean }> = [
+    {
+      label: "Jumlah Dana Kembali",
+      value: escapeHtml(formatAmount(input.refund_amount, currency)),
+      strong: true,
+    },
+    ...(method ? [{ label: "Metode Pengembalian", value: escapeHtml(method) }] : []),
+  ]
+
+  const contentHtml = `
+    <p style="margin:18px 0 0;">${renderStatusPill("Dana Dikembalikan", BRAND.success)}</p>
+    ${paragraph(
+      "Pengembalian dana untuk pesanan Anda telah kami proses. Dana akan masuk kembali ke metode pembayaran asal sesuai kebijakan penyedia pembayaran."
+    )}
+    ${renderSummaryRows(rows)}
+    ${note ? paragraph(escapeHtml(note)) : ""}
+    ${renderButton("Lihat Pesanan Saya", input.orders_url)}`
+
+  const text = [
+    greeting(input.customer_name),
+    "",
+    `Pengembalian dana untuk pesanan ${orderNumber} telah diproses.`,
+    `Jumlah: ${formatAmount(input.refund_amount, currency)}`,
+    method ? `Metode: ${method}` : "",
+    note ? `Catatan: ${note}` : "",
+    "",
+    "Dana dapat membutuhkan waktu 1-7 hari kerja untuk masuk kembali ke rekening/akun pembayaran Anda.",
+    "",
+    `Lihat pesanan: ${input.orders_url}`,
+  ]
+    .filter(Boolean)
+    .join("\n")
+
+  return {
+    subject,
+    text,
+    html: renderLayout({
+      preheader: `Dana ${formatAmount(input.refund_amount, currency)} untuk pesanan ${orderNumber} telah dikembalikan.`,
+      heading: "Pengembalian dana telah diproses",
+      intro:
+        paragraph(greeting(input.customer_name)) +
+        paragraph(
+          `Kami telah memproses pengembalian dana untuk pesanan <strong>${escapeHtml(orderNumber)}</strong>.`
+        ),
+      contentHtml,
+    }),
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* 6. Dispute / complaint status update                                        */
+/* -------------------------------------------------------------------------- */
+
+export const DISPUTE_EMAIL_STAGES = [
+  "submitted",
+  "under_review",
+  "approved",
+  "rejected",
+  "item_returning",
+  "received",
+  "refund_recorded",
+  "resolved",
+] as const
+export type DisputeEmailStage = (typeof DISPUTE_EMAIL_STAGES)[number]
+
+const DISPUTE_TYPE_LABEL: Record<string, string> = {
+  return: "Retur Barang",
+  refund: "Pengajuan Refund",
+  complaint: "Komplain",
+  cod_dispute: "Kendala COD",
+}
+
+const DISPUTE_RED = "#B42318"
+
+const presentDisputeStage = (
+  stage: DisputeEmailStage,
+  isCod: boolean
+): { label: string; color: string; nextStep: string } => {
+  switch (stage) {
+    case "submitted":
+      return {
+        label: "Diajukan",
+        color: BRAND.warning,
+        nextStep:
+          "Pengajuan Anda sudah kami terima dan akan ditinjau tim kami. Kami akan mengabari Anda lewat email pada setiap pembaruan.",
+      }
+    case "under_review":
+      return {
+        label: "Sedang Ditinjau",
+        color: BRAND.warning,
+        nextStep:
+          "Tim kami sedang meninjau pengajuan Anda. Mohon tunggu kabar berikutnya ya.",
+      }
+    case "approved":
+      return {
+        label: "Disetujui",
+        color: BRAND.success,
+        nextStep: isCod
+          ? "Pengajuan Anda disetujui. Tim kami akan menindaklanjuti paket COD sesuai kebijakan."
+          : "Pengajuan Anda disetujui. Silakan ikuti instruksi pengembalian barang, atau tunggu proses pengembalian dana kami.",
+      }
+    case "rejected":
+      return {
+        label: "Ditolak",
+        color: DISPUTE_RED,
+        nextStep:
+          "Mohon maaf, pengajuan Anda belum dapat kami setujui. Silakan baca catatan kami di bawah untuk detailnya.",
+      }
+    case "item_returning":
+      return {
+        label: "Barang Dikirim Balik",
+        color: BRAND.navy,
+        nextStep:
+          "Kami menunggu barang yang Anda kembalikan. Mohon kirimkan sesuai instruksi agar segera kami proses.",
+      }
+    case "received":
+      return {
+        label: "Barang Diterima",
+        color: BRAND.success,
+        nextStep:
+          "Barang kembalian Anda telah kami terima. Proses pengembalian dana akan segera kami lakukan.",
+      }
+    case "refund_recorded":
+      return {
+        label: "Refund Tercatat",
+        color: BRAND.success,
+        nextStep: isCod
+          ? "Pengembalian dana telah kami catat. Dana dapat membutuhkan waktu 1-7 hari kerja untuk Anda terima."
+          : "Pengembalian dana telah kami proses. Dana akan masuk kembali ke metode pembayaran asal sesuai kebijakan penyedia pembayaran.",
+      }
+    case "resolved":
+    default:
+      return {
+        label: "Selesai",
+        color: BRAND.success,
+        nextStep:
+          "Pengajuan Anda telah selesai kami tangani. Terima kasih atas kesabarannya berbelanja di Norda.",
+      }
+  }
+}
+
+export type DisputeUpdateEmailInput = {
+  customer_name?: string | null
+  order_id: string
+  order_display_id?: string | number | null
+  dispute_id: string
+  type: string
+  resolution?: string | null
+  stage: DisputeEmailStage
+  is_cod?: boolean
+  reason_detail?: string | null
+  admin_note?: string | null
+  rejection_reason?: string | null
+  refund_amount?: number | null
+  refund_method?: string | null
+  currency_code?: string | null
+  orders_url: string
+}
+
+export const renderDisputeUpdateEmail = (
+  input: DisputeUpdateEmailInput
+): RenderedEmail => {
+  const orderNumber = `#${input.order_display_id ?? input.order_id}`
+  const currency = input.currency_code ?? "idr"
+  const typeLabel = DISPUTE_TYPE_LABEL[input.type] ?? "Pengajuan"
+  const presentation = presentDisputeStage(input.stage, Boolean(input.is_cod))
+
+  const isRefund =
+    input.stage === "refund_recorded" &&
+    typeof input.refund_amount === "number" &&
+    input.refund_amount > 0
+  const method = (input.refund_method ?? "").trim()
+  const reasonDetail = (input.reason_detail ?? "").trim()
+  const adminNote = (input.admin_note ?? "").trim()
+  const rejectionReason = (input.rejection_reason ?? "").trim()
+
+  const subject =
+    input.stage === "submitted"
+      ? `Pengajuan ${typeLabel} untuk pesanan ${orderNumber} telah kami terima`
+      : `Pembaruan ${typeLabel} pesanan ${orderNumber} — ${presentation.label}`
+
+  const rows: Array<{ label: string; value: string; strong?: boolean }> = []
+  if (isRefund) {
+    rows.push({
+      label: "Jumlah Dana Kembali",
+      value: escapeHtml(formatAmount(input.refund_amount as number, currency)),
+      strong: true,
+    })
+    if (method) {
+      rows.push({ label: "Metode Pengembalian", value: escapeHtml(method) })
+    }
+  }
+
+  const contentHtml = `
+    <p style="margin:18px 0 0;">${renderStatusPill(presentation.label, presentation.color)}</p>
+    ${paragraph(presentation.nextStep)}
+    ${rows.length ? renderSummaryRows(rows) : ""}
+    ${
+      reasonDetail
+        ? renderSummaryRows([
+            { label: "Alasan Anda", value: escapeHtml(reasonDetail) },
+          ])
+        : ""
+    }
+    ${
+      rejectionReason
+        ? paragraph(
+            `<strong>Catatan penolakan:</strong> ${escapeHtml(rejectionReason)}`
+          )
+        : ""
+    }
+    ${adminNote ? paragraph(`<strong>Catatan tim:</strong> ${escapeHtml(adminNote)}`) : ""}
+    ${renderButton("Lihat Detail Pesanan", input.orders_url)}`
+
+  const text = [
+    greeting(input.customer_name),
+    "",
+    `Pembaruan ${typeLabel} untuk pesanan ${orderNumber}: ${presentation.label}.`,
+    presentation.nextStep,
+    isRefund
+      ? `Jumlah dana kembali: ${formatAmount(input.refund_amount as number, currency)}`
+      : "",
+    method ? `Metode: ${method}` : "",
+    reasonDetail ? `Alasan Anda: ${reasonDetail}` : "",
+    rejectionReason ? `Catatan penolakan: ${rejectionReason}` : "",
+    adminNote ? `Catatan tim: ${adminNote}` : "",
+    "",
+    `Lihat pesanan: ${input.orders_url}`,
+  ]
+    .filter(Boolean)
+    .join("\n")
+
+  return {
+    subject,
+    text,
+    html: renderLayout({
+      preheader: `${typeLabel} pesanan ${orderNumber}: ${presentation.label}.`,
+      heading:
+        input.stage === "submitted"
+          ? "Pengajuan Anda telah diterima"
+          : "Pembaruan pengajuan Anda",
+      intro:
+        paragraph(greeting(input.customer_name)) +
+        paragraph(
+          `Berikut pembaruan <strong>${escapeHtml(
+            typeLabel
+          )}</strong> untuk pesanan <strong>${escapeHtml(orderNumber)}</strong>.`
+        ),
+      contentHtml,
+    }),
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* 7. Abandoned cart reminder                                                  */
 /* -------------------------------------------------------------------------- */
 
 export type AbandonedCartEmailInput = {
@@ -402,7 +921,7 @@ export const renderAbandonedCartEmail = (
 }
 
 /* -------------------------------------------------------------------------- */
-/* 4. Sample / test email                                                      */
+/* 8. Sample / test email                                                      */
 /* -------------------------------------------------------------------------- */
 
 export const renderSampleEmail = (input: {

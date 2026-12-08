@@ -116,6 +116,14 @@ module.exports = defineConfig({
       resolve: "./src/modules/email-notification",
     },
     {
+      // Customer complaints / returns / refunds / COD disputes + admin review.
+      resolve: "./src/modules/dispute",
+    },
+    {
+      // Verified product reviews & star ratings + admin moderation.
+      resolve: "./src/modules/review",
+    },
+    {
       resolve: '@medusajs/medusa/auth',
       dependencies: [Modules.CACHE, ContainerRegistrationKeys.LOGGER],
       options: {

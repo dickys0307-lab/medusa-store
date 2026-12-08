@@ -1,14 +1,24 @@
+"use client"
+
 import { useMemo } from "react"
 
 import Thumbnail from "@modules/products/components/thumbnail"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import OrderStatusBadge from "@modules/common/components/order-status-badge"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
-import { BRAND_WARM_GRAY } from "@lib/brand"
+import {
+  formatOrderDate,
+  getCustomerOrderStatus,
+  getItemVariantLabel,
+  getOrderItemCount,
+} from "@lib/util/order-status"
 
 type OrderCardProps = {
   order: HttpTypes.StoreOrder
 }
+
+const MAX_VISIBLE_ITEMS = 3
 
 const ArrowIcon = () => (
   <svg
@@ -27,109 +37,136 @@ const ArrowIcon = () => (
 )
 
 const OrderCard = ({ order }: OrderCardProps) => {
-  const numberOfLines = useMemo(() => {
-    return (
-      order.items?.reduce((acc, item) => {
-        return acc + item.quantity
-      }, 0) ?? 0
-    )
-  }, [order])
+  const status = getCustomerOrderStatus(order)
+  const detailHref = `/account/orders/details/${order.id}`
 
-  const numberOfProducts = useMemo(() => {
-    return order.items?.length ?? 0
-  }, [order])
+  const items = useMemo(() => order.items ?? [], [order])
+  const itemCount = useMemo(() => getOrderItemCount(order), [order])
+  const visibleItems = useMemo(
+    () => items.slice(0, MAX_VISIBLE_ITEMS),
+    [items]
+  )
+  const remainingItems = Math.max(items.length - MAX_VISIBLE_ITEMS, 0)
+
+  const total = convertToLocale({
+    amount: order.total ?? 0,
+    currency_code: order.currency_code,
+  })
 
   return (
-    <div
-      className="overflow-hidden rounded-[22px] border bg-white"
-      style={{ borderColor: BRAND_WARM_GRAY }}
+    <article
+      className="group/card overflow-hidden rounded-[22px] border border-[#E2E8F0] bg-white transition-shadow duration-300 hover:shadow-[0_24px_60px_-46px_rgba(15,59,89,0.55)]"
       data-testid="order-card"
     >
-      <div className="flex flex-col gap-3 border-b border-[#E2E8F0] px-5 py-4 small:flex-row small:items-center small:justify-between">
-        <div>
+      {/* Header */}
+      <header className="flex items-start justify-between gap-4 border-b border-[#E2E8F0] px-5 py-4">
+        <div className="min-w-0">
           <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#5B7080]">
-            Order
+            Pesanan
           </span>
           <p className="text-lg font-semibold text-[#0F3B59]">
-            #
+            #{""}
             <span data-testid="order-display-id">{order.display_id}</span>
           </p>
+          <p
+            className="mt-0.5 text-xs text-[#5B7080]"
+            data-testid="order-created-at"
+          >
+            {formatOrderDate(order.created_at)}
+          </p>
         </div>
-        <span className="brand-badge-gold w-fit">
-          {order.fulfillment_status === "fulfilled"
-            ? "Fulfilled"
-            : order.fulfillment_status === "shipped"
-            ? "Shipped"
-            : "Processing"}
-        </span>
-      </div>
+        <OrderStatusBadge
+          status={status}
+          className="shrink-0"
+          data-testid="order-status-badge"
+        />
+      </header>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[#E2E8F0] px-5 py-3 text-xs text-[#5B7080]">
-        <span data-testid="order-created-at">
-          {new Date(order.created_at).toDateString()}
-        </span>
-        <span className="h-1 w-1 rounded-full bg-[#DBA12C]" aria-hidden />
-        <span className="font-semibold text-[#0F3B59]" data-testid="order-amount">
-          {convertToLocale({
-            amount: order.total,
-            currency_code: order.currency_code,
-          })}
-        </span>
-        <span className="h-1 w-1 rounded-full bg-[#DBA12C]" aria-hidden />
-        <span>{`${numberOfLines} ${numberOfLines > 1 ? "items" : "item"}`}</span>
-      </div>
-
-      <div className="px-5 py-4">
-        <div className="grid grid-cols-3 gap-3 small:grid-cols-4">
-          {order.items?.slice(0, 3).map((item) => (
+      {/* Body — items */}
+      <div className="flex flex-col divide-y divide-[#F1F5F9] px-5">
+        {visibleItems.map((item) => {
+          const variantLabel = getItemVariantLabel(item)
+          return (
             <div
               key={item.id}
-              className="flex flex-col gap-y-2"
+              className="flex items-center gap-3.5 py-4"
               data-testid="order-item"
             >
-              <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
-                <Thumbnail thumbnail={item.thumbnail} images={[]} size="full" />
-              </div>
-              <div className="flex items-center gap-1 text-[11px] text-[#5B7080]">
+              <Thumbnail
+                thumbnail={item.thumbnail}
+                size="square"
+                className="h-14 w-14 shrink-0 rounded-xl border border-[#E2E8F0]"
+              />
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span
-                  className="truncate font-semibold text-[#0F3B59]"
+                  className="truncate text-sm font-semibold text-[#0F3B59]"
                   data-testid="item-title"
                 >
-                  {item.title}
+                  {item.product_title ?? item.title}
                 </span>
-                <span>x</span>
-                <span data-testid="item-quantity">{item.quantity}</span>
+                {variantLabel && (
+                  <span className="truncate text-xs text-[#5B7080]">
+                    {variantLabel}
+                  </span>
+                )}
               </div>
+              <span
+                className="shrink-0 text-xs text-[#5B7080]"
+                data-testid="item-quantity"
+              >
+                {item.quantity}×
+              </span>
             </div>
-          ))}
+          )
+        })}
 
-          {numberOfProducts > 3 && (
-            <div className="flex flex-col items-center justify-center rounded-xl bg-[#EAF1F7] p-3 text-center">
-              <span className="text-sm font-semibold text-[#0F3B59]">
-                +{numberOfProducts - 3}
-              </span>
-              <span className="text-[10px] uppercase tracking-[0.14em] text-[#5B7080]">
-                more
-              </span>
-            </div>
-          )}
-        </div>
+        {remainingItems > 0 && (
+          <p className="py-3 text-xs font-medium text-[#5B7080]">
+            +{remainingItems} produk lainnya
+          </p>
+        )}
       </div>
 
-      <div className="flex justify-end border-t border-[#E2E8F0] px-5 py-4">
-        <LocalizedClientLink
-          href={`/account/orders/details/${order.id}`}
-          prefetch
-          className="group inline-flex items-center gap-2 rounded-circle bg-[#0F3B59] px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white transition-all duration-300 hover:bg-[#0B2E45]"
-          data-testid="order-details-link"
-        >
-          See details
-          <span className="transition-transform duration-300 group-hover:translate-x-1">
-            <ArrowIcon />
+      {/* Footer */}
+      <footer className="flex flex-col gap-4 border-t border-[#E2E8F0] bg-[#FCFDFE] px-5 py-4 small:flex-row small:items-center small:justify-between">
+        <div className="flex flex-col">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#5B7080]">
+            Total · {itemCount} {itemCount === 1 ? "item" : "item"}
           </span>
-        </LocalizedClientLink>
-      </div>
-    </div>
+          <span
+            className="text-lg font-semibold text-[#0F3B59]"
+            data-testid="order-amount"
+          >
+            {total}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {status === "to_pay" && (
+            <LocalizedClientLink
+              href={detailHref}
+              prefetch
+              className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-circle bg-[#DBA12C] px-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#C08D1F]"
+              data-testid="order-pay-now-link"
+            >
+              Bayar Sekarang
+            </LocalizedClientLink>
+          )}
+
+          <LocalizedClientLink
+            href={detailHref}
+            prefetch
+            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-circle bg-[#0F3B59] px-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#0B2E45]"
+            data-testid="order-details-link"
+          >
+            Lihat Detail
+            <span className="transition-transform duration-300 group-hover/card:translate-x-1">
+              <ArrowIcon />
+            </span>
+          </LocalizedClientLink>
+        </div>
+      </footer>
+    </article>
   )
 }
 

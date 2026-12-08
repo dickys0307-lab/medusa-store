@@ -2,12 +2,22 @@
 
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import OrderStatusBadge from "@modules/common/components/order-status-badge"
+import OrderTimeline from "@modules/common/components/order-timeline"
 import Help from "@modules/order/components/help"
 import Items from "@modules/order/components/items"
 import OrderDetails from "@modules/order/components/order-details"
+import OrderDisputes from "@modules/order/components/order-disputes"
+import OrderReviews from "@modules/order/components/order-reviews"
 import OrderSummary from "@modules/order/components/order-summary"
+import OrderTracking from "@modules/order/components/order-tracking"
 import ShippingDetails from "@modules/order/components/shipping-details"
 import PaymentDetails from "@modules/order/components/payment-details"
+import {
+  formatOrderDateTime,
+  getCustomerOrderStatus,
+  getOrderStatusMeta,
+} from "@lib/util/order-status"
 import React from "react"
 
 type OrderDetailsTemplateProps = {
@@ -35,17 +45,26 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
 }) => {
   const itemCount =
     order.items?.reduce((acc, item) => acc + item.quantity, 0) ?? 0
+  const status = getCustomerOrderStatus(order)
+  const statusMeta = getOrderStatusMeta(order)
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 small:flex-row small:items-end small:justify-between">
         <div>
           <span className="brand-eyebrow">My account</span>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#0F3B59] small:text-3xl">
-            Order #{order.display_id}
-          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight text-[#0F3B59] small:text-3xl">
+              Order #{order.display_id}
+            </h1>
+            <OrderStatusBadge
+              status={status}
+              className="shrink-0"
+              data-testid="order-status-badge"
+            />
+          </div>
           <p className="mt-1 text-sm text-[#5B7080]">
-            Placed on {new Date(order.created_at).toDateString()}
+            Dibuat {formatOrderDateTime(order.created_at)}
           </p>
         </div>
 
@@ -65,6 +84,25 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
         data-testid="order-details-container"
       >
         <div className="flex flex-col gap-6">
+          <section className="brand-card" data-testid="order-progress-section">
+            <span className="brand-eyebrow">Progress</span>
+            <h2 className="mt-1 text-xl font-semibold text-[#0F3B59]">
+              Status pesanan
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-[#5B7080]">
+              {statusMeta.description}
+            </p>
+            <div className="mt-6">
+              <OrderTimeline order={order} />
+            </div>
+          </section>
+
+          <OrderTracking order={order} />
+
+          <OrderReviews order={order} />
+
+          <OrderDisputes order={order} />
+
           <section className="brand-card overflow-hidden !p-0">
             <div className="flex items-center justify-between border-b border-[#E2E8F0] px-6 py-5 small:px-8">
               <div>

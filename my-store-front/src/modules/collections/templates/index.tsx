@@ -1,47 +1,54 @@
 import { Suspense } from "react"
 
-import SkeletonProductGrid from "@modules/skeletons/templates/skeleton-product-grid"
-import RefinementList from "@modules/store/components/refinement-list"
-import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
-import PaginatedProducts from "@modules/store/templates/paginated-products"
 import { HttpTypes } from "@medusajs/types"
 
-export default function CollectionTemplate({
-  sortBy,
+import { getCatalogData } from "@lib/data/catalog"
+import SkeletonProductGrid from "@modules/skeletons/templates/skeleton-product-grid"
+import CatalogBrowser from "@modules/store/components/catalog"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
+
+export default async function CollectionTemplate({
   collection,
-  page,
   countryCode,
 }: {
-  sortBy?: SortOptions
   collection: HttpTypes.StoreCollection
-  page?: string
   countryCode: string
 }) {
-  const pageNumber = page ? parseInt(page) : 1
-  const sort = sortBy || "created_at"
+  const { products, collections, categories } = await getCatalogData(countryCode, {
+    collectionId: collection.id,
+  })
 
   return (
-    <div className="flex flex-col small:flex-row small:items-start pb-8 pt-3 content-container">
-      <RefinementList sortBy={sort} />
-      <div className="w-full">
-        <div className="mb-8 text-2xl-semi">
-          <h1>{collection.title}</h1>
-        </div>
-        <Suspense
-          fallback={
-            <SkeletonProductGrid
-              numberOfProducts={collection.products?.length}
-            />
-          }
+    <div>
+      <header className="content-container pt-4">
+        <nav
+          className="flex items-center gap-2 text-[10px] uppercase tracking-[0.16em] text-black/40"
+          aria-label="Breadcrumb"
         >
-          <PaginatedProducts
-            sortBy={sort}
-            page={pageNumber}
-            collectionId={collection.id}
-            countryCode={countryCode}
-          />
-        </Suspense>
-      </div>
+          <LocalizedClientLink href="/" className="hover:text-[#0F3B59]">
+            Home
+          </LocalizedClientLink>
+          <span>/</span>
+          <LocalizedClientLink href="/collections" className="hover:text-[#0F3B59]">
+            Collections
+          </LocalizedClientLink>
+          <span>/</span>
+          <span className="text-[#0F3B59]">{collection.title}</span>
+        </nav>
+      </header>
+
+      <Suspense fallback={<SkeletonProductGrid numberOfProducts={12} />}>
+        <CatalogBrowser
+          products={products}
+          collections={collections}
+          categories={categories}
+          countryCode={countryCode}
+          scope={{ collectionId: collection.id }}
+          eyebrow="Koleksi"
+          heading={collection.title}
+          description={`Semua produk dalam koleksi ${collection.title}.`}
+        />
+      </Suspense>
     </div>
   )
 }

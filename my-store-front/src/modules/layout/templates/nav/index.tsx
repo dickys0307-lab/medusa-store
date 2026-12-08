@@ -7,6 +7,7 @@ import { retrieveCustomer } from "@lib/data/customer"
 import { StoreRegion } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import CartButton from "@modules/layout/components/cart-button"
+import NavSearch from "@modules/layout/components/nav-search"
 import SideMenu from "@modules/layout/components/side-menu"
 import User from "@modules/common/icons/user"
 import CartIcon from "@modules/common/icons/cart"
@@ -84,8 +85,9 @@ export default async function Nav() {
             ))}
           </ul>
 
-          {/* Right: auth + cart */}
+          {/* Right: search + auth + cart */}
           <div className="flex items-center gap-x-5 h-full flex-1 basis-0 justify-end">
+            <NavSearch />
             {customer ? (
               <LocalizedClientLink
                 href="/account"
