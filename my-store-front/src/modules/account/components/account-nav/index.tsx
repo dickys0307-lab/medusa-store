@@ -8,9 +8,12 @@ import ChevronDown from "@modules/common/icons/chevron-down"
 import User from "@modules/common/icons/user"
 import MapPin from "@modules/common/icons/map-pin"
 import Package from "@modules/common/icons/package"
+import Heart from "@modules/common/icons/heart"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { HttpTypes } from "@medusajs/types"
 import { signout } from "@lib/data/customer"
+import { useTranslations } from "@lib/context/locale-context"
+import type { Messages } from "@lib/i18n"
 
 const OverviewIcon = ({ size = 18 }: { size?: number }) => (
   <svg
@@ -47,36 +50,96 @@ const TicketIcon = ({ size = 18 }: { size?: number }) => (
   </svg>
 )
 
-const NAV_ITEMS = [
+const BankIcon = ({ size = 18 }: { size?: number }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 20 20"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    <path d="M3 8.5 10 4l7 4.5" />
+    <path d="M4 8.5V16h12V8.5" />
+    <path d="M7 10.5V16M10 10.5V16M13 10.5V16" />
+  </svg>
+)
+
+const GearIcon = ({ size = 18 }: { size?: number }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 20 20"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    <circle cx="10" cy="10" r="2.6" />
+    <path d="M16.2 11.6a1.4 1.4 0 0 0 .3 1.5l.1.1a1.6 1.6 0 1 1-2.3 2.3l-.1-.1a1.4 1.4 0 0 0-1.5-.3 1.4 1.4 0 0 0-.8 1.3v.2a1.6 1.6 0 1 1-3.2 0v-.1a1.4 1.4 0 0 0-.9-1.3 1.4 1.4 0 0 0-1.5.3l-.1.1a1.6 1.6 0 1 1-2.3-2.3l.1-.1a1.4 1.4 0 0 0 .3-1.5 1.4 1.4 0 0 0-1.3-.8H3a1.6 1.6 0 1 1 0-3.2h.1a1.4 1.4 0 0 0 1.3-.9 1.4 1.4 0 0 0-.3-1.5l-.1-.1a1.6 1.6 0 1 1 2.3-2.3l.1.1a1.4 1.4 0 0 0 1.5.3 1.4 1.4 0 0 0 .8-1.3V3a1.6 1.6 0 1 1 3.2 0v.1a1.4 1.4 0 0 0 .8 1.3 1.4 1.4 0 0 0 1.5-.3l.1-.1a1.6 1.6 0 1 1 2.3 2.3l-.1.1a1.4 1.4 0 0 0-.3 1.5v.1a1.4 1.4 0 0 0 1.3.8h.2a1.6 1.6 0 1 1 0 3.2h-.1a1.4 1.4 0 0 0-1.3.8Z" />
+  </svg>
+)
+
+type NavLabelKey = keyof Messages["account"]
+
+const NAV_ITEMS: {
+  href: string
+  labelKey: NavLabelKey
+  testId: string
+  icon: React.ReactNode
+}[] = [
   {
     href: "/account",
-    label: "Overview",
+    labelKey: "overview",
     testId: "overview-link",
     icon: <OverviewIcon />,
   },
   {
     href: "/account/profile",
-    label: "Profile",
+    labelKey: "profile",
     testId: "profile-link",
     icon: <User size={18} />,
   },
   {
     href: "/account/addresses",
-    label: "Addresses",
+    labelKey: "addresses",
     testId: "addresses-link",
     icon: <MapPin size={18} />,
   },
   {
+    href: "/account/rekening",
+    labelKey: "rekening",
+    testId: "rekening-link",
+    icon: <BankIcon />,
+  },
+  {
     href: "/account/orders",
-    label: "Orders",
+    labelKey: "orders",
     testId: "orders-link",
     icon: <Package size={18} />,
   },
   {
+    href: "/account/favorite",
+    labelKey: "favorite",
+    testId: "favorite-link",
+    icon: <Heart size={18} />,
+  },
+  {
     href: "/account/vouchers",
-    label: "Vouchers",
+    labelKey: "vouchers",
     testId: "vouchers-link",
     icon: <TicketIcon />,
+  },
+  {
+    href: "/account/setting",
+    labelKey: "setting",
+    testId: "setting-link",
+    icon: <GearIcon />,
   },
 ]
 
@@ -87,6 +150,7 @@ const AccountNav = ({
 }) => {
   const route = usePathname()
   const { countryCode } = useParams() as { countryCode: string }
+  const t = useTranslations()
 
   const handleLogout = async () => {
     await signout(countryCode)
@@ -109,7 +173,7 @@ const AccountNav = ({
               <p className="truncate text-sm font-semibold text-[#0F3B59]">
                 {customer?.first_name
                   ? `${customer.first_name} ${customer.last_name ?? ""}`
-                  : "My account"}
+                  : t.account.title}
               </p>
               <p className="truncate text-xs text-[#5B7080]">
                 {customer?.email}
@@ -125,7 +189,7 @@ const AccountNav = ({
               data-testid="account-main-link"
             >
               <ChevronDown className="transform rotate-90" />
-              <span>Back to account</span>
+              <span>{t.account.backToAccount}</span>
             </LocalizedClientLink>
           ) : (
             <ul className="divide-y divide-[#E2E8F0]">
@@ -139,7 +203,7 @@ const AccountNav = ({
                   >
                     <span className="flex items-center gap-x-3">
                       {item.icon}
-                      <span>{item.label}</span>
+                      <span>{t.account[item.labelKey]}</span>
                     </span>
                     <ChevronDown className="transform -rotate-90" />
                   </LocalizedClientLink>
@@ -154,7 +218,7 @@ const AccountNav = ({
                 >
                   <span className="flex items-center gap-x-3">
                     <ArrowRightOnRectangle />
-                    <span>Log out</span>
+                    <span>{t.account.logout}</span>
                   </span>
                   <ChevronDown className="transform -rotate-90" />
                 </button>
@@ -176,7 +240,7 @@ const AccountNav = ({
                 <p className="truncate text-sm font-semibold text-[#0F3B59]">
                   {customer?.first_name
                     ? `${customer.first_name} ${customer.last_name ?? ""}`
-                    : "My account"}
+                    : t.account.title}
                 </p>
                 <p className="truncate text-xs text-[#5B7080]">
                   {customer?.email}
@@ -195,7 +259,7 @@ const AccountNav = ({
                     icon={item.icon}
                     data-testid={item.testId}
                   >
-                    {item.label}
+                    {t.account[item.labelKey]}
                   </AccountNavLink>
                 </li>
               ))}
@@ -210,7 +274,7 @@ const AccountNav = ({
               data-testid="logout-button"
             >
               <ArrowRightOnRectangle />
-              Log out
+              {t.account.logout}
             </button>
           </div>
         </div>

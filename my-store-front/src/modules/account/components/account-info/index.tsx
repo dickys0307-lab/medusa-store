@@ -1,3 +1,5 @@
+"use client"
+
 import { Disclosure } from "@headlessui/react"
 import { clx } from "@medusajs/ui"
 import { useEffect } from "react"
@@ -5,6 +7,8 @@ import { useEffect } from "react"
 import useToggleState from "@lib/hooks/use-toggle-state"
 import Spinner from "@modules/common/icons/spinner"
 import { useFormStatus } from "react-dom"
+import { useTranslations } from "@lib/context/locale-context"
+import { format } from "@lib/i18n"
 
 type AccountInfoProps = {
   label: string
@@ -23,13 +27,16 @@ const AccountInfo = ({
   isSuccess,
   isError,
   clearState,
-  errorMessage = "An error occurred, please try again",
+  errorMessage,
   children,
   "data-testid": dataTestid,
 }: AccountInfoProps) => {
+  const t = useTranslations()
   const { state, close, toggle } = useToggleState()
 
   const { pending } = useFormStatus()
+
+  const resolvedError = errorMessage ?? t.account.genericError
 
   const handleToggle = () => {
     clearState()
@@ -75,7 +82,7 @@ const AccountInfo = ({
           data-testid="edit-button"
           data-active={state}
         >
-          {state ? "Cancel" : "Edit"}
+          {state ? t.common.cancel : t.common.edit}
         </button>
       </div>
 
@@ -105,7 +112,7 @@ const AccountInfo = ({
             >
               <path d="M20 6L9 17l-5-5" />
             </svg>
-            {label} updated successfully
+            {format(t.account.labelUpdated, { label })}
           </span>
         </Disclosure.Panel>
       </Disclosure>
@@ -137,7 +144,7 @@ const AccountInfo = ({
               <path d="M12 8v5M12 17h.01" />
               <circle cx="12" cy="12" r="9" />
             </svg>
-            {errorMessage}
+            {resolvedError}
           </span>
         </Disclosure.Panel>
       </Disclosure>
@@ -165,10 +172,10 @@ const AccountInfo = ({
                 {pending ? (
                   <>
                     <Spinner size={14} />
-                    Saving…
+                    {t.common.saving}
                   </>
                 ) : (
-                  "Save changes"
+                  t.account.saveChanges
                 )}
               </button>
             </div>

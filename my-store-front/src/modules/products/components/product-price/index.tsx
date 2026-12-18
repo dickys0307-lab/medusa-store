@@ -1,6 +1,10 @@
+"use client"
+
 import { getProductPrice } from "@lib/util/get-product-price"
 import { HttpTypes } from "@medusajs/types"
 import { BRAND_NAVY, BRAND_SLATE } from "@lib/brand"
+import { useTranslations } from "@lib/context/locale-context"
+import { format } from "@lib/i18n"
 
 export default function ProductPrice({
   product,
@@ -9,6 +13,7 @@ export default function ProductPrice({
   product: HttpTypes.StoreProduct
   variant?: HttpTypes.StoreProductVariant
 }) {
+  const t = useTranslations()
   const { cheapestPrice, variantPrice } = getProductPrice({
     product,
     variantId: variant?.id,
@@ -28,7 +33,7 @@ export default function ProductPrice({
             className="text-[10px] font-semibold uppercase tracking-[0.18em]"
             style={{ color: BRAND_SLATE }}
           >
-            From
+            {t.product.from}
           </span>
         )}
         <span
@@ -41,7 +46,9 @@ export default function ProductPrice({
         </span>
         {selectedPrice.price_type === "sale" && (
           <span className="brand-badge-gold">
-            Save {selectedPrice.percentage_diff}%
+            {format(t.product.savePercent, {
+              percent: selectedPrice.percentage_diff,
+            })}
           </span>
         )}
       </div>

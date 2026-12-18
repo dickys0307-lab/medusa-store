@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation"
 import { useState } from "react"
 
 import { BRAND_NAVY, BRAND_WARM_GRAY } from "@lib/brand"
+import { useTranslations } from "@lib/context/locale-context"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { SearchIcon } from "@modules/store/components/catalog/icons"
 
@@ -16,6 +17,7 @@ export default function NavSearch() {
   const params = useParams<{ countryCode?: string }>()
   const countryCode = params?.countryCode
   const [value, setValue] = useState("")
+  const t = useTranslations()
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -37,8 +39,8 @@ export default function NavSearch() {
           type="search"
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          placeholder="Cari produk..."
-          aria-label="Cari produk"
+          placeholder={t.store.searchPlaceholder}
+          aria-label={t.common.searchProducts}
           className="h-9 w-[190px] rounded-circle border bg-white pl-9 pr-3 text-[12px] text-black outline-none transition-all duration-300 placeholder:text-black/35 focus:w-[240px] focus:border-[#0F3B59] focus:ring-2 focus:ring-[#0F3B59]/10"
           style={{ borderColor: BRAND_WARM_GRAY }}
         />
@@ -46,7 +48,7 @@ export default function NavSearch() {
 
       <LocalizedClientLink
         href="/search"
-        aria-label="Cari produk"
+        aria-label={t.common.searchProducts}
         className="inline-flex items-center text-black transition-colors hover:text-[#0F3B59] medium:hidden"
       >
         <SearchIcon size={20} />

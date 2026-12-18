@@ -26,6 +26,8 @@ import {
   type CatalogQuery,
 } from "@lib/util/catalog"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { useTranslations } from "@lib/context/locale-context"
+import { format } from "@lib/i18n"
 
 import CatalogActiveChips from "./active-chips"
 import CatalogFilterPanel from "./filter-panel"
@@ -68,6 +70,7 @@ export default function CatalogBrowser({
   showCollections?: boolean
   searchPlaceholder?: string
 }) {
+  const t = useTranslations()
   const { query, setQuery, resetQuery, isPending } = useCatalogQuery()
   const [drawerOpen, setDrawerOpen] = useState(false)
 
@@ -213,12 +216,14 @@ export default function CatalogBrowser({
       {showCollections && collections.length > 0 && (
         <section className="content-container pb-5 small:pb-6">
           <div className="mb-3 flex items-center justify-between gap-4">
-            <h2 className="text-lg font-semibold text-black">Belanja per koleksi</h2>
+            <h2 className="text-lg font-semibold text-black">
+              {t.store.shopByCollection}
+            </h2>
             <span
               className="text-[10px] uppercase tracking-[0.18em]"
               style={{ color: BRAND_SLATE }}
             >
-              {collections.length} koleksi
+              {format(t.store.collectionCount, { count: collections.length })}
             </span>
           </div>
 
@@ -249,7 +254,9 @@ export default function CatalogBrowser({
                         className="mt-1 block text-[10px] uppercase tracking-[0.16em]"
                         style={{ color: BRAND_SLATE }}
                       >
-                        {collection.productCount} produk
+                        {format(t.store.resultsCount, {
+                          count: collection.productCount,
+                        })}
                       </span>
                     </div>
                     <span
@@ -322,7 +329,7 @@ export default function CatalogBrowser({
         <div className="fixed inset-0 z-[60] small:hidden" role="dialog" aria-modal="true">
           <button
             type="button"
-            aria-label="Tutup filter"
+            aria-label={t.store.closeFilter}
             className="absolute inset-0 bg-black/40"
             onClick={() => setDrawerOpen(false)}
           />
@@ -335,12 +342,12 @@ export default function CatalogBrowser({
                 className="text-[12px] font-semibold uppercase tracking-[0.2em]"
                 style={{ color: BRAND_NAVY }}
               >
-                Filter
+                {t.store.filters}
               </span>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                aria-label="Tutup"
+                aria-label={t.common.close}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-circle border transition-colors hover:bg-[#0F3B59] hover:text-white"
                 style={{ borderColor: BRAND_WARM_GRAY, color: BRAND_NAVY }}
               >
@@ -357,7 +364,7 @@ export default function CatalogBrowser({
                 className="h-11 w-full rounded-circle text-[10px] font-semibold uppercase tracking-[0.16em] text-white transition-opacity hover:opacity-90"
                 style={{ backgroundColor: BRAND_NAVY }}
               >
-                Lihat {filtered.length} produk
+                {format(t.store.viewCount, { count: filtered.length })}
               </button>
             </div>
           </div>

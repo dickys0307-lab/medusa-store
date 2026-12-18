@@ -7,6 +7,9 @@ import { retrieveCustomer } from "@lib/data/customer"
 import { getBaseURL } from "@lib/util/env"
 import repeat from "@lib/util/repeat"
 import { BRAND_WARM_GRAY } from "@lib/brand"
+import LocaleProvider from "@lib/context/locale-context"
+import WishlistProvider from "@lib/context/wishlist-context"
+import { getServerLocale } from "@lib/i18n/server"
 import { StoreCartShippingOption } from "@medusajs/types"
 import CartAutoSync from "@modules/layout/components/cart-mismatch-banner"
 import Footer from "@modules/layout/templates/footer"
@@ -80,18 +83,22 @@ async function CartChrome() {
   )
 }
 
-export default function PageLayout(props: { children: React.ReactNode }) {
+export default async function PageLayout(props: { children: React.ReactNode }) {
+  const locale = await getServerLocale()
+
   return (
-    <>
-      <Suspense fallback={<NavSkeleton />}>
-        <Nav />
-      </Suspense>
-      <Suspense fallback={null}>
-        <CartChrome />
-      </Suspense>
-      {props.children}
-      <Footer />
-      <Toaster />
-    </>
+    <LocaleProvider initialLocale={locale}>
+      <WishlistProvider>
+        <Suspense fallback={<NavSkeleton />}>
+          <Nav />
+        </Suspense>
+        <Suspense fallback={null}>
+          <CartChrome />
+        </Suspense>
+        {props.children}
+        <Footer />
+        <Toaster />
+      </WishlistProvider>
+    </LocaleProvider>
   )
 }

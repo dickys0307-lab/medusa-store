@@ -17,6 +17,8 @@ import {
   type CatalogOptionGroup,
   type CatalogQuery,
 } from "@lib/util/catalog"
+import { useTranslations } from "@lib/context/locale-context"
+import { format } from "@lib/i18n"
 
 import { CheckIcon } from "./icons"
 
@@ -110,6 +112,7 @@ function PriceFilter({
   currencyHint: string
   onApply: (min: number | null, max: number | null) => void
 }) {
+  const t = useTranslations()
   const [min, setMin] = useState(query.minPrice != null ? String(query.minPrice) : "")
   const [max, setMax] = useState(query.maxPrice != null ? String(query.maxPrice) : "")
   const [error, setError] = useState<string | null>(null)
@@ -124,15 +127,15 @@ function PriceFilter({
     const maxValue = max.trim() === "" ? null : Number(max)
 
     if (minValue != null && (!Number.isFinite(minValue) || minValue < 0)) {
-      setError("Harga minimum tidak valid")
+      setError(t.store.priceMinInvalid)
       return
     }
     if (maxValue != null && (!Number.isFinite(maxValue) || maxValue < 0)) {
-      setError("Harga maksimum tidak valid")
+      setError(t.store.priceMaxInvalid)
       return
     }
     if (minValue != null && maxValue != null && minValue > maxValue) {
-      setError("Harga minimum tidak boleh lebih besar dari maksimum")
+      setError(t.store.priceRangeInvalid)
       return
     }
 
@@ -153,8 +156,8 @@ function PriceFilter({
           value={min}
           onChange={(event) => setMin(event.target.value)}
           onKeyDown={(event) => event.key === "Enter" && apply()}
-          placeholder="Min"
-          aria-label="Harga minimum"
+          placeholder={t.store.minShort}
+          aria-label={t.store.priceMin}
           className={inputClass}
           style={{ borderColor: BRAND_WARM_GRAY }}
         />
@@ -166,8 +169,8 @@ function PriceFilter({
           value={max}
           onChange={(event) => setMax(event.target.value)}
           onKeyDown={(event) => event.key === "Enter" && apply()}
-          placeholder="Max"
-          aria-label="Harga maksimum"
+          placeholder={t.store.maxShort}
+          aria-label={t.store.priceMax}
           className={inputClass}
           style={{ borderColor: BRAND_WARM_GRAY }}
         />
@@ -180,8 +183,10 @@ function PriceFilter({
       ) : (
         bounds.max > 0 && (
           <p className="text-[10px]" style={{ color: BRAND_SLATE }}>
-            Rentang tersedia {formatCatalogMoney(bounds.min, currencyHint)} –{" "}
-            {formatCatalogMoney(bounds.max, currencyHint)}
+            {format(t.store.priceRange, {
+              min: formatCatalogMoney(bounds.min, currencyHint),
+              max: formatCatalogMoney(bounds.max, currencyHint),
+            })}
           </p>
         )
       )}
@@ -192,7 +197,7 @@ function PriceFilter({
         className="h-10 w-full rounded-circle text-[10px] font-semibold uppercase tracking-[0.16em] text-white transition-opacity hover:opacity-90"
         style={{ backgroundColor: BRAND_NAVY }}
       >
-        Terapkan harga
+        {t.store.applyPrice}
       </button>
     </div>
   )
@@ -223,6 +228,7 @@ export default function CatalogFilterPanel({
   onToggleOption: (title: string, value: string) => void
   onReset: () => void
 }) {
+  const t = useTranslations()
   const showCollections = !hideCollection && collections.length > 0
   const showCategories = !hideCategory && categories.length > 0
 
@@ -233,7 +239,7 @@ export default function CatalogFilterPanel({
           className="text-[12px] font-semibold uppercase tracking-[0.2em]"
           style={{ color: BRAND_NAVY }}
         >
-          Filter
+          {t.store.filters}
         </h2>
         <button
           type="button"
@@ -241,11 +247,11 @@ export default function CatalogFilterPanel({
           className="text-[10px] font-semibold uppercase tracking-[0.14em] underline decoration-dotted underline-offset-4 transition-colors hover:text-[#0F3B59]"
           style={{ color: BRAND_SLATE }}
         >
-          Reset
+          {t.store.reset}
         </button>
       </div>
 
-      <Section title="Ketersediaan">
+      <Section title={t.store.availability}>
         <button
           type="button"
           onClick={() => onPatch({ inStockOnly: !query.inStockOnly })}
@@ -268,18 +274,18 @@ export default function CatalogFilterPanel({
             >
               {query.inStockOnly && <CheckIcon size={10} />}
             </span>
-            Ready stock
+            {t.common.inStock}
           </span>
           <span
             className="rounded-circle px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
             style={{ backgroundColor: BRAND_SAND, color: "#5E4513" }}
           >
-            Tersedia
+            {t.common.inStock}
           </span>
         </button>
       </Section>
 
-      <Section title="Harga" hint={currencyHint.toUpperCase()}>
+      <Section title={t.store.price} hint={currencyHint.toUpperCase()}>
         <PriceFilter
           query={query}
           bounds={priceBounds}
@@ -289,7 +295,7 @@ export default function CatalogFilterPanel({
       </Section>
 
       {optionGroups.length > 0 && (
-        <Section title="Varian">
+        <Section title={t.store.variants}>
           <div className="space-y-4">
             {optionGroups.map((group) => {
               const selected = query.options.filter((facet) =>
@@ -333,11 +339,11 @@ export default function CatalogFilterPanel({
       )}
 
       {showCategories && (
-        <Section title="Kategori" hint={`${categories.length}`}>
+        <Section title={t.store.categories} hint={`${categories.length}`}>
           <div className="max-h-64 space-y-0.5 overflow-y-auto pr-1">
             <OptionRow
               active={!query.categoryId}
-              label="Semua kategori"
+              label={t.store.allCategories}
               onClick={() => onPatch({ categoryId: null })}
             />
             {categories.map((category) => (
@@ -353,11 +359,11 @@ export default function CatalogFilterPanel({
       )}
 
       {showCollections && (
-        <Section title="Koleksi">
+        <Section title={t.store.collections}>
           <div className="max-h-64 space-y-0.5 overflow-y-auto pr-1">
             <OptionRow
               active={!query.collectionId}
-              label="Semua koleksi"
+              label={t.store.allCollections}
               onClick={() => onPatch({ collectionId: null })}
             />
             {collections.map((collection) => (

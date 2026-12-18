@@ -9,6 +9,8 @@ import {
   BRAND_SAND,
   BRAND_SLATE,
 } from "@lib/brand"
+import type { Messages } from "@lib/i18n/messages/en"
+import { getServerTranslations } from "@lib/i18n/server"
 
 /**
  * Line-art icons, one per canonical category type. The tile grid is always
@@ -82,39 +84,39 @@ const ICON_MERCH = (
 )
 
 // Canonical tile set. `match` keywords link a backend category to the icon that
-// best represents its contents.
+// best represents its contents; `key` maps the tile to a localised label.
 const CANONICAL: {
-  name: string
+  key: keyof Messages["home"]
   match: string[]
   icon: React.ReactNode
 }[] = [
   {
-    name: "Shirts",
+    key: "categoryShirts",
     match: ["shirt", "tee", "top", "blouse"],
     icon: ICON_SHIRT,
   },
   {
-    name: "Sweatshirts",
+    key: "categorySweatshirts",
     match: ["sweat", "hood", "knit", "jumper", "cardigan"],
     icon: ICON_SWEATSHIRT,
   },
   {
-    name: "Pants",
+    key: "categoryPants",
     match: ["pant", "trouser", "denim", "jean", "short"],
     icon: ICON_PANTS,
   },
   {
-    name: "Outerwear",
+    key: "categoryOuterwear",
     match: ["outer", "jacket", "coat", "parka", "blazer"],
     icon: ICON_OUTERWEAR,
   },
   {
-    name: "Accessories",
+    key: "categoryAccessories",
     match: ["accessor", "bag", "cap", "hat", "belt", "sock", "scarf"],
     icon: ICON_ACCESSORIES,
   },
   {
-    name: "Merch",
+    key: "categoryMerch",
     match: ["merch", "gift", "mug", "sticker", "print"],
     icon: ICON_MERCH,
   },
@@ -139,6 +141,8 @@ type Tile = {
 }
 
 export default async function BrowseCategories() {
+  const { t } = await getServerTranslations()
+
   let categories: HttpTypes.StoreProductCategory[] = []
 
   try {
@@ -151,25 +155,29 @@ export default async function BrowseCategories() {
 
   // Real backend categories first, then top up with the remaining canonical
   // tiles so the grid never looks sparse or cut off.
-  const real: Omit<Tile, "icon">[] = categories.map((category) => ({
+  const real: Tile[] = categories.map((category) => ({
     key: category.id,
     name: category.name,
     href: `/categories/${category.handle}`,
+    icon: iconFor(category.name),
   }))
 
-  const seen = new Set(real.map((tile) => tile.name.toLowerCase()))
+  const used = CANONICAL.filter((entry) =>
+    categories.some((category) =>
+      entry.match.some((keyword) => category.name.toLowerCase().includes(keyword))
+    )
+  ).map((entry) => entry.key)
 
-  const padding: Omit<Tile, "icon">[] = CANONICAL.filter(
-    (entry) => !seen.has(entry.name.toLowerCase())
+  const padding: Tile[] = CANONICAL.filter(
+    (entry) => !used.includes(entry.key)
   ).map((entry) => ({
-    key: `default-${entry.name}`,
-    name: entry.name,
+    key: `default-${entry.key}`,
+    name: t.home[entry.key],
     href: "/store",
+    icon: entry.icon,
   }))
 
-  const items: Tile[] = [...real, ...padding]
-    .slice(0, TILE_COUNT)
-    .map((tile) => ({ ...tile, icon: iconFor(tile.name) }))
+  const items: Tile[] = [...real, ...padding].slice(0, TILE_COUNT)
 
   return (
     <section className="w-full bg-white">
@@ -184,17 +192,16 @@ export default async function BrowseCategories() {
                 className="h-px w-8"
                 style={{ backgroundColor: BRAND_GOLD }}
               />
-              Shop the edit
+              {t.home.shopTheEdit}
             </span>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight text-black small:text-4xl">
-              Browse by category
+              {t.home.browseTitle}
             </h2>
             <p
               className="mt-3 text-sm leading-6"
               style={{ color: BRAND_SLATE }}
             >
-              Start with the pieces you reach for most — organised into simple,
-              considered edits.
+              {t.home.browseCopy}
             </p>
           </div>
 
@@ -203,7 +210,7 @@ export default async function BrowseCategories() {
             className="group inline-flex w-fit items-center gap-2 rounded-circle border bg-white px-5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.18em] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#0F3B59] hover:text-white"
             style={{ borderColor: `${BRAND_NAVY}33`, color: BRAND_NAVY }}
           >
-            View all products
+            {t.home.viewAllProducts}
             <svg
               width="14"
               height="14"
@@ -309,7 +316,7 @@ export default async function BrowseCategories() {
                           : "text-[#5B7080] group-hover:text-[#0F3B59]"
                       }`}
                     >
-                      Explore
+                      {t.home.explore}
                       <svg
                         width="11"
                         height="11"

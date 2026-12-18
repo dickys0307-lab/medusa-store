@@ -3,10 +3,12 @@
 import { Text } from "@medusajs/ui"
 import { useSearchParams } from "next/navigation"
 
+import { useTranslations } from "@lib/context/locale-context"
 import CheckoutStep from "../checkout-step"
 import PaymentButton from "../payment-button"
 
 const Review = ({ cart }: { cart: any }) => {
+  const t = useTranslations()
   const searchParams = useSearchParams()
 
   const isOpen = searchParams.get("step") === "review"
@@ -21,14 +23,14 @@ const Review = ({ cart }: { cart: any }) => {
 
   const summary = (
     <Text className="text-sm text-[#5B7080]">
-      Complete address, delivery and payment to review your order.
+      {t.checkout.completeStepsToReview}
     </Text>
   )
 
   return (
     <CheckoutStep
       step={4}
-      title="Review & place order"
+      title={t.checkout.reviewPlaceOrder}
       isOpen={isOpen}
       isCompleted={false}
       summary={summary}
@@ -37,7 +39,11 @@ const Review = ({ cart }: { cart: any }) => {
       {previousStepsCompleted ? (
         <>
           <div className="mb-5 grid grid-cols-1 gap-2 small:grid-cols-3">
-            {["Address confirmed", "Delivery selected", "Payment ready"].map(
+            {[
+              t.checkout.addressConfirmed,
+              t.checkout.deliverySelected,
+              t.checkout.paymentReady,
+            ].map(
               (label) => (
                 <div
                   key={label}
@@ -56,22 +62,19 @@ const Review = ({ cart }: { cart: any }) => {
 
           <div className="rounded-xl border border-[#DBA12C]/30 bg-[#FDF3DE] px-4 py-4">
             <Text className="text-sm leading-6 text-[#8A6414]">
-              By clicking the Place Order button, you confirm that you have
-              read, understand and accept our Terms of Use, Terms of Sale and
-              Returns Policy and acknowledge that you have read Medusa
-              Store&apos;s Privacy Policy.
+              {t.checkout.termsNotice}
             </Text>
           </div>
           <div className="mt-6 flex flex-col items-stretch gap-3 small:flex-row small:items-center small:justify-between">
             <p className="text-xs text-[#5B7080]">
-              Your order will be confirmed instantly and securely.
+              {t.checkout.orderConfirmedNote}
             </p>
             <PaymentButton cart={cart} data-testid="submit-order-button" />
           </div>
         </>
       ) : (
         <Text className="text-sm text-[#5B7080]">
-          Please complete the previous steps before placing your order.
+          {t.checkout.completePreviousSteps}
         </Text>
       )}
     </CheckoutStep>

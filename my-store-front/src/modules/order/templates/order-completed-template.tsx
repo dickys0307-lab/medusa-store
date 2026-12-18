@@ -10,6 +10,8 @@ import ShippingDetails from "@modules/order/components/shipping-details"
 import PaymentDetails from "@modules/order/components/payment-details"
 import { HttpTypes } from "@medusajs/types"
 import { BRAND_SLATE, BRAND_WARM_GRAY } from "@lib/brand"
+import { format } from "@lib/i18n"
+import { getServerTranslations } from "@lib/i18n/server"
 
 type OrderCompletedTemplateProps = {
   order: HttpTypes.StoreOrder
@@ -51,6 +53,7 @@ export default async function OrderCompletedTemplate({
   order,
 }: OrderCompletedTemplateProps) {
   const cookies = await nextCookies()
+  const { t } = await getServerTranslations()
 
   const isOnboarding = cookies.get("_medusa_onboarding")?.value === "true"
   const itemCount =
@@ -89,10 +92,10 @@ export default async function OrderCompletedTemplate({
               <div className="max-w-2xl">
                 <span className="brand-badge-gold">
                   <CheckIcon />
-                  Order confirmed
+                  {t.order.orderConfirmedBadge}
                 </span>
                 <h1 className="mt-5 text-3xl font-semibold tracking-tight text-[#0F3B59] small:text-4xl">
-                  Thank you
+                  {t.order.thankYou}
                   {order.shipping_address?.first_name
                     ? `, ${order.shipping_address.first_name}`
                     : ""}
@@ -102,8 +105,7 @@ export default async function OrderCompletedTemplate({
                   className="mt-3 text-sm leading-6"
                   style={{ color: BRAND_SLATE }}
                 >
-                  Your order was placed successfully. We&apos;ve sent the
-                  confirmation details to{" "}
+                  {t.order.placedSuccessPrefix}
                   <span className="font-semibold text-[#0F3B59]">
                     {order.email}
                   </span>
@@ -112,7 +114,7 @@ export default async function OrderCompletedTemplate({
 
                 <div className="mt-6 flex flex-wrap gap-2">
                   <span className="brand-badge-navy">
-                    Order #{order.display_id}
+                    {format(t.order.orderHeading, { id: order.display_id })}
                   </span>
                   <span className="brand-badge-gold">
                     {new Date(order.created_at).toDateString()}
@@ -126,7 +128,7 @@ export default async function OrderCompletedTemplate({
                   prefetch
                   className="brand-button-primary w-full small:w-auto"
                 >
-                  Continue shopping
+                  {t.cart.continueShopping}
                   <ArrowIcon />
                 </LocalizedClientLink>
                 <LocalizedClientLink
@@ -134,7 +136,7 @@ export default async function OrderCompletedTemplate({
                   prefetch
                   className="brand-button-ghost w-full small:w-auto"
                 >
-                  View my orders
+                  {t.order.viewOrders}
                 </LocalizedClientLink>
               </div>
             </div>
@@ -148,13 +150,13 @@ export default async function OrderCompletedTemplate({
                   style={{ borderColor: BRAND_WARM_GRAY }}
                 >
                   <div>
-                    <span className="brand-eyebrow">Order summary</span>
+                    <span className="brand-eyebrow">{t.order.summary}</span>
                     <h2 className="mt-1 text-xl font-semibold text-[#0F3B59]">
-                      Your items
+                      {t.order.yourItems}
                     </h2>
                   </div>
                   <span className="brand-badge-navy">
-                    {itemCount} {itemCount === 1 ? "item" : "items"}
+                    {itemCount} {itemCount === 1 ? t.order.itemOne : t.order.itemMany}
                   </span>
                 </div>
                 <div className="px-6 py-2 small:px-8">
@@ -178,9 +180,9 @@ export default async function OrderCompletedTemplate({
 
             <aside className="flex flex-col gap-6 small:sticky small:top-24">
               <section className="brand-card">
-                <span className="brand-eyebrow">Payment summary</span>
+                <span className="brand-eyebrow">{t.order.paymentSummary}</span>
                 <h2 className="mb-5 mt-1 text-xl font-semibold text-[#0F3B59]">
-                  Order total
+                  {t.order.orderTotalLabel}
                 </h2>
                 <CartTotals totals={order} />
               </section>

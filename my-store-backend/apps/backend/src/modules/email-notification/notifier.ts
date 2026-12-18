@@ -7,14 +7,22 @@ import {
   type OrderFulfillmentLike,
 } from "../../lib/order-tracking"
 import { REFUND_METHOD_LABEL } from "../dispute/helpers"
+import {
+  type CustomEmailTrigger,
+  findActiveCustomTemplate,
+  resolveEmailNotificationService,
+} from "./custom-types"
 import { EMAIL_NOTIFICATION_MODULE } from "./index"
 import EmailNotificationModuleService from "./service"
 import {
   type DisputeEmailStage,
-  type NotificationType,
   type OrderLineItem,
-  renderAbandonedCartEmail,
+  type RenderedEmail,
+  formatAmount,
+  renderCustomEmail,
   renderDisputeUpdateEmail,
+  renderOrderCanceledEmail,
+  renderOrderCompletedEmail,
   renderOrderPlacedEmail,
   renderOrderShippedEmail,
   renderPaymentCapturedEmail,
@@ -26,7 +34,8 @@ import {
 /** Metadata keys used as idempotency guards so a retried event never double-sends. */
 const ORDER_PLACED_FLAG = "email_order_placed_sent_at"
 const PAYMENT_CAPTURED_FLAG = "email_payment_captured_sent_at"
-const ABANDONED_CART_FLAG = "abandoned_reminder_sent_at"
+const ORDER_CANCELED_FLAG = "email_order_canceled_sent_at"
+const ORDER_COMPLETED_FLAG = "email_order_completed_sent_at"
 /**
  * Shipped / return / refund emails may legitimately happen more than once per
  * order (partial shipments, multiple returns, partial refunds), so they are
@@ -42,7 +51,6 @@ const REFUND_PROCESSED_FLAG_PREFIX = "email_refund_processed_at:"
 const DISPUTE_UPDATE_FLAG_PREFIX = "email_dispute_update_at:"
 
 const DEFAULT_STOREFRONT_URL = "http://localhost:8000"
-const DEFAULT_ABANDONED_DELAY_MINUTES = 60
 
 /** Money fields come back as numbers, strings or BigNumber-ish objects depending on the query. */
 const toNumber = (value: unknown): number => {
@@ -71,11 +79,6 @@ const getStorefrontUrl = (): string =>
   )
     .trim()
     .replace(/\/$/, "")
-
-const getAbandonedDelayMinutes = (): number => {
-  const parsed = Number(process.env.ABANDONED_CART_DELAY_MINUTES)
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_ABANDONED_DELAY_MINUTES
-}
 
 const humanizeProvider = (providerId?: string | null): string | undefined => {
   if (!providerId) {
@@ -116,7 +119,7 @@ const logNotification = async (
   container: MedusaContainer,
   entry: {
     to: string
-    type: NotificationType
+    type: string
     reference_id?: string | null
     reference_type?: string | null
     subject: string
@@ -270,6 +273,93 @@ const toLineItems = (order: FetchedOrder): OrderLineItem[] =>
     total: toNumber(item.total),
   }))
 
+/** Builds the `{{placeholder}}` values available to admin-created templates. */
+const buildCustomContext = (
+  order: FetchedOrder | undefined,
+  storefront: string,
+  extras: Record<string, string> = {}
+): Record<string, string> => {
+  const currency = order?.currency_code ?? "idr"
+  const items = order ? toLineItems(order) : []
+
+  return {
+    customer_name: fullName(order?.customer) ?? "",
+    order_id: order?.id ?? "",
+    order_number: order ? `#${order.display_id ?? order.id}` : "",
+    order_display_id: order?.display_id != null ? String(order.display_id) : "",
+    status: "",
+    total: order ? formatAmount(toNumber(order.total), currency) : "",
+    subtotal: order ? formatAmount(toNumber(order.subtotal), currency) : "",
+    currency: currency.toUpperCase(),
+    items: items
+      .map(
+        (item) =>
+          `- ${item.title}${item.variant_title ? ` (${item.variant_title})` : ""} x${item.quantity}`
+      )
+      .join("\n"),
+    tracking_number: "",
+    courier: "",
+    courier_name: "",
+    refund_amount: "",
+    bank_name: "",
+    account_number: "",
+    account_holder: "",
+    rejection_reason: "",
+    storefront_url: storefront,
+    date: new Date().toLocaleDateString("id-ID", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }),
+    ...extras,
+  }
+}
+
+/**
+ * Overrides a built-in template with an active admin-created one when a type is
+ * bound to this trigger. Falls back to the built-in render on any lookup error
+ * so custom templates can never break a notification.
+ */
+const applyCustomTemplate = async (
+  container: MedusaContainer,
+  trigger: CustomEmailTrigger,
+  context: Record<string, string>,
+  fallback: RenderedEmail
+): Promise<RenderedEmail> => {
+  try {
+    const custom = await findActiveCustomTemplate(container, trigger)
+    if (!custom) {
+      return fallback
+    }
+
+    return renderCustomEmail(
+      { name: custom.name, subject: custom.subject, body: custom.body },
+      context
+    )
+  } catch {
+    return fallback
+  }
+}
+
+/**
+ * Maps a dispute lifecycle stage to the admin-managed trigger that can override
+ * its built-in template. Several internal stages share a public trigger (e.g.
+ * "item_returning" is part of the approved flow).
+ */
+const DISPUTE_STAGE_TRIGGER: Record<string, CustomEmailTrigger> = {
+  submitted: "dispute_submitted",
+  under_review: "dispute_under_review",
+  approved: "dispute_approved",
+  item_returning: "dispute_approved",
+  rejected: "dispute_rejected",
+  received: "dispute_received",
+  refund_recorded: "refund_processed",
+  resolved: "dispute_approved",
+}
+
+const disputeStageTrigger = (stage: string): CustomEmailTrigger =>
+  DISPUTE_STAGE_TRIGGER[stage] ?? "dispute_submitted"
+
 /** Best-effort lookup of the payment provider used on an order (never throws). */
 const resolveOrderPaymentProvider = async (
   container: MedusaContainer,
@@ -359,19 +449,24 @@ export const notifyOrderPlaced = async (
     const paymentMethod = await resolveOrderPaymentProvider(container, orderId)
     const storefront = getStorefrontUrl()
 
-    const rendered = renderOrderPlacedEmail({
-      customer_name: fullName(order.customer),
-      order_id: order.id,
-      order_display_id: order.display_id,
-      items: toLineItems(order),
-      subtotal: toNumber(order.subtotal),
-      shipping_total: toNumber(order.shipping_total),
-      tax_total: toNumber(order.tax_total),
-      total: toNumber(order.total),
-      currency_code: order.currency_code,
-      payment_method: paymentMethod,
-      orders_url: `${storefront}/id/account/orders`,
-    })
+    const rendered = await applyCustomTemplate(
+      container,
+      "order_placed",
+      buildCustomContext(order, storefront, { status: "Menunggu Pembayaran" }),
+      renderOrderPlacedEmail({
+        customer_name: fullName(order.customer),
+        order_id: order.id,
+        order_display_id: order.display_id,
+        items: toLineItems(order),
+        subtotal: toNumber(order.subtotal),
+        shipping_total: toNumber(order.shipping_total),
+        tax_total: toNumber(order.tax_total),
+        total: toNumber(order.total),
+        currency_code: order.currency_code,
+        payment_method: paymentMethod,
+        orders_url: `${storefront}/id/account/orders`,
+      })
+    )
 
     const result = await sendHtmlEmail({
       to,
@@ -489,16 +584,21 @@ export const notifyPaymentCaptured = async (
     const paymentMethod = await resolveOrderPaymentProvider(container, orderId)
     const storefront = getStorefrontUrl()
 
-    const rendered = renderPaymentCapturedEmail({
-      customer_name: fullName(order.customer),
-      order_id: order.id,
-      order_display_id: order.display_id,
-      items: toLineItems(order),
-      total_paid: toNumber(order.total),
-      currency_code: order.currency_code,
-      payment_method: paymentMethod,
-      orders_url: `${storefront}/id/account/orders`,
-    })
+    const rendered = await applyCustomTemplate(
+      container,
+      "payment_captured",
+      buildCustomContext(order, storefront, { status: "Lunas" }),
+      renderPaymentCapturedEmail({
+        customer_name: fullName(order.customer),
+        order_id: order.id,
+        order_display_id: order.display_id,
+        items: toLineItems(order),
+        total_paid: toNumber(order.total),
+        currency_code: order.currency_code,
+        payment_method: paymentMethod,
+        orders_url: `${storefront}/id/account/orders`,
+      })
+    )
 
     const result = await sendHtmlEmail({
       to,
@@ -592,19 +692,28 @@ export const notifyOrderShipped = async (
     })
     const storefront = getStorefrontUrl()
 
-    const rendered = renderOrderShippedEmail({
-      customer_name: fullName(order.customer),
-      order_id: order.id,
-      order_display_id: order.display_id,
-      items: toLineItems(order),
-      courier_name: tracking.courierName,
-      service: tracking.service,
-      tracking_number: tracking.trackingNumber,
-      tracking_url: tracking.trackingUrl,
-      shipped_at: tracking.shippedAt ?? new Date().toISOString(),
-      currency_code: order.currency_code,
-      orders_url: `${storefront}/id/account/orders/details/${order.id}`,
-    })
+    const rendered = await applyCustomTemplate(
+      container,
+      "order_shipped",
+      buildCustomContext(order, storefront, {
+        status: "Dikirim",
+        tracking_number: tracking.trackingNumber ?? "",
+        courier_name: [tracking.courierName, tracking.service].filter(Boolean).join(" - "),
+      }),
+      renderOrderShippedEmail({
+        customer_name: fullName(order.customer),
+        order_id: order.id,
+        order_display_id: order.display_id,
+        items: toLineItems(order),
+        courier_name: tracking.courierName,
+        service: tracking.service,
+        tracking_number: tracking.trackingNumber,
+        tracking_url: tracking.trackingUrl,
+        shipped_at: tracking.shippedAt ?? new Date().toISOString(),
+        currency_code: order.currency_code,
+        orders_url: `${storefront}/id/account/orders/details/${order.id}`,
+      })
+    )
 
     const result = await sendHtmlEmail({
       to,
@@ -638,6 +747,189 @@ export const notifyOrderShipped = async (
   } catch (error) {
     logger.warn(
       `[email-notification] Gagal mengirim email pengiriman ${orderId}: ${
+        (error as Error)?.message
+      }`
+    )
+    return { sent: false, error: (error as Error)?.message }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Order canceled                                                              */
+/* -------------------------------------------------------------------------- */
+
+/** Reads a human-readable cancel reason from the order metadata (best-effort). */
+const readCancelReason = (metadata: Record<string, unknown>): string => {
+  for (const key of ["cancel_reason", "canceled_reason", "cancellation_reason"]) {
+    const value = metadata[key]
+    if (typeof value === "string" && value.trim()) {
+      return value.trim()
+    }
+  }
+  return ""
+}
+
+export const notifyOrderCanceled = async (
+  container: MedusaContainer,
+  orderId: string,
+  options: NotifyOptions = {}
+): Promise<NotificationResult> => {
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+
+  try {
+    const order = await fetchOrder(container, orderId)
+
+    if (!order) {
+      logger.warn(`[email-notification] Order ${orderId} tidak ditemukan (canceled).`)
+      return { sent: false, error: "Order tidak ditemukan." }
+    }
+
+    const metadata = (order.metadata ?? {}) as Record<string, unknown>
+    if (!options.force && metadata[ORDER_CANCELED_FLAG]) {
+      return { sent: false, skipped: true }
+    }
+
+    const to = (options.overrideTo || order.email || order.customer?.email || "").trim()
+    if (!to) {
+      logger.warn(
+        `[email-notification] Order ${orderId} tidak punya email customer, email pembatalan dilewati.`
+      )
+      return { sent: false, skipped: true }
+    }
+
+    const reason = readCancelReason(metadata)
+    const storefront = getStorefrontUrl()
+
+    const rendered = await applyCustomTemplate(
+      container,
+      "order_canceled",
+      buildCustomContext(order, storefront, {
+        status: "Dibatalkan",
+        rejection_reason: reason,
+      }),
+      renderOrderCanceledEmail({
+        customer_name: fullName(order.customer),
+        order_id: order.id,
+        order_display_id: order.display_id,
+        items: toLineItems(order),
+        total: toNumber(order.total),
+        reason: reason || null,
+        currency_code: order.currency_code,
+        orders_url: `${storefront}/id/account/orders/details/${order.id}`,
+      })
+    )
+
+    const result = await sendHtmlEmail({
+      to,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    })
+
+    if (result.delivered) {
+      await markOrderFlag(container, orderId, metadata, ORDER_CANCELED_FLAG, logger)
+    }
+
+    await logNotification(container, {
+      to,
+      type: "order_canceled",
+      reference_id: orderId,
+      reference_type: "order",
+      subject: rendered.subject,
+      status: result.delivered ? "sent" : "failed",
+      error: result.error ?? null,
+      message_id: result.messageId ?? null,
+      payload: { order_id: orderId, reason: reason || null },
+    })
+
+    return { sent: result.delivered, error: result.error }
+  } catch (error) {
+    logger.warn(
+      `[email-notification] Gagal mengirim email pembatalan ${orderId}: ${
+        (error as Error)?.message
+      }`
+    )
+    return { sent: false, error: (error as Error)?.message }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Order completed                                                             */
+/* -------------------------------------------------------------------------- */
+
+export const notifyOrderCompleted = async (
+  container: MedusaContainer,
+  orderId: string,
+  options: NotifyOptions = {}
+): Promise<NotificationResult> => {
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+
+  try {
+    const order = await fetchOrder(container, orderId)
+
+    if (!order) {
+      logger.warn(`[email-notification] Order ${orderId} tidak ditemukan (completed).`)
+      return { sent: false, error: "Order tidak ditemukan." }
+    }
+
+    const metadata = (order.metadata ?? {}) as Record<string, unknown>
+    if (!options.force && metadata[ORDER_COMPLETED_FLAG]) {
+      return { sent: false, skipped: true }
+    }
+
+    const to = (options.overrideTo || order.email || order.customer?.email || "").trim()
+    if (!to) {
+      logger.warn(
+        `[email-notification] Order ${orderId} tidak punya email customer, email selesai dilewati.`
+      )
+      return { sent: false, skipped: true }
+    }
+
+    const storefront = getStorefrontUrl()
+
+    const rendered = await applyCustomTemplate(
+      container,
+      "order_completed",
+      buildCustomContext(order, storefront, { status: "Selesai" }),
+      renderOrderCompletedEmail({
+        customer_name: fullName(order.customer),
+        order_id: order.id,
+        order_display_id: order.display_id,
+        items: toLineItems(order),
+        total: toNumber(order.total),
+        currency_code: order.currency_code,
+        review_url: `${storefront}/id/account/orders/details/${order.id}`,
+        orders_url: `${storefront}/id/account/orders/details/${order.id}`,
+      })
+    )
+
+    const result = await sendHtmlEmail({
+      to,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    })
+
+    if (result.delivered) {
+      await markOrderFlag(container, orderId, metadata, ORDER_COMPLETED_FLAG, logger)
+    }
+
+    await logNotification(container, {
+      to,
+      type: "order_completed",
+      reference_id: orderId,
+      reference_type: "order",
+      subject: rendered.subject,
+      status: result.delivered ? "sent" : "failed",
+      error: result.error ?? null,
+      message_id: result.messageId ?? null,
+      payload: { order_id: orderId, total: toNumber(order.total) },
+    })
+
+    return { sent: result.delivered, error: result.error }
+  } catch (error) {
+    logger.warn(
+      `[email-notification] Gagal mengirim email selesai ${orderId}: ${
         (error as Error)?.message
       }`
     )
@@ -753,17 +1045,26 @@ export const notifyReturnProcessed = async (
     const refundAmount = toNumber(returnData?.refund_amount)
     const storefront = getStorefrontUrl()
 
-    const rendered = renderReturnProcessedEmail({
-      customer_name: fullName(order.customer),
-      order_id: order.id,
-      order_display_id: order.display_id,
-      status: returnData?.status ?? null,
-      stage: input.stage,
-      items: returnItemsToLineItems(returnData),
-      refund_amount: refundAmount > 0 ? refundAmount : null,
-      currency_code: order.currency_code,
-      orders_url: `${storefront}/id/account/orders/details/${order.id}`,
-    })
+    const rendered = await applyCustomTemplate(
+      container,
+      input.stage === "received" ? "return_received" : "return_requested",
+      buildCustomContext(order, storefront, {
+        status: returnData?.status ?? input.stage ?? "",
+        refund_amount:
+          refundAmount > 0 ? formatAmount(refundAmount, order.currency_code) : "",
+      }),
+      renderReturnProcessedEmail({
+        customer_name: fullName(order.customer),
+        order_id: order.id,
+        order_display_id: order.display_id,
+        status: returnData?.status ?? null,
+        stage: input.stage,
+        items: returnItemsToLineItems(returnData),
+        refund_amount: refundAmount > 0 ? refundAmount : null,
+        currency_code: order.currency_code,
+        orders_url: `${storefront}/id/account/orders/details/${order.id}`,
+      })
+    )
 
     const result = await sendHtmlEmail({
       to,
@@ -881,16 +1182,24 @@ export const notifyRefundProcessed = async (
     const paymentMethod = await resolveOrderPaymentProvider(container, orderId)
     const storefront = getStorefrontUrl()
 
-    const rendered = renderRefundProcessedEmail({
-      customer_name: fullName(order.customer),
-      order_id: order.id,
-      order_display_id: order.display_id,
-      refund_amount: refundAmount,
-      currency_code: order.currency_code,
-      payment_method: paymentMethod,
-      note: latestRefund?.note ?? null,
-      orders_url: `${storefront}/id/account/orders/details/${order.id}`,
-    })
+    const rendered = await applyCustomTemplate(
+      container,
+      "refund_processed",
+      buildCustomContext(order, storefront, {
+        status: "Dana Dikembalikan",
+        refund_amount: formatAmount(refundAmount, order.currency_code),
+      }),
+      renderRefundProcessedEmail({
+        customer_name: fullName(order.customer),
+        order_id: order.id,
+        order_display_id: order.display_id,
+        refund_amount: refundAmount,
+        currency_code: order.currency_code,
+        payment_method: paymentMethod,
+        note: latestRefund?.note ?? null,
+        orders_url: `${storefront}/id/account/orders/details/${order.id}`,
+      })
+    )
 
     const result = await sendHtmlEmail({
       to,
@@ -950,6 +1259,9 @@ export type DisputeUpdateInput = {
   refund_amount?: number | null
   refund_method?: string | null
   currency_code?: string | null
+  refund_bank_name?: string | null
+  refund_account_number?: string | null
+  refund_account_holder?: string | null
 }
 
 export const notifyDisputeUpdate = async (
@@ -988,23 +1300,41 @@ export const notifyDisputeUpdate = async (
       : null
     const storefront = getStorefrontUrl()
 
-    const rendered = renderDisputeUpdateEmail({
-      customer_name: fullName(order.customer),
-      order_id: order.id,
-      order_display_id: order.display_id,
-      dispute_id: input.dispute_id,
-      type: input.type,
-      resolution: input.resolution ?? null,
-      stage: input.stage,
-      is_cod: input.is_cod ?? false,
-      reason_detail: input.reason_detail ?? null,
-      admin_note: input.admin_note ?? null,
-      rejection_reason: input.rejection_reason ?? null,
-      refund_amount: input.refund_amount ?? null,
-      refund_method: refundMethod,
-      currency_code: input.currency_code ?? order.currency_code,
-      orders_url: `${storefront}/id/account/orders/details/${order.id}`,
-    })
+    const rendered = await applyCustomTemplate(
+      container,
+      disputeStageTrigger(input.stage),
+      buildCustomContext(order, storefront, {
+        status: input.stage,
+        refund_amount:
+          typeof input.refund_amount === "number" && input.refund_amount > 0
+            ? formatAmount(input.refund_amount, input.currency_code ?? order.currency_code)
+            : "",
+        rejection_reason: input.rejection_reason ?? "",
+        bank_name: input.refund_bank_name ?? "",
+        account_number: input.refund_account_number ?? "",
+        account_holder: input.refund_account_holder ?? "",
+      }),
+      renderDisputeUpdateEmail({
+        customer_name: fullName(order.customer),
+        order_id: order.id,
+        order_display_id: order.display_id,
+        dispute_id: input.dispute_id,
+        type: input.type,
+        resolution: input.resolution ?? null,
+        stage: input.stage,
+        is_cod: input.is_cod ?? false,
+        reason_detail: input.reason_detail ?? null,
+        admin_note: input.admin_note ?? null,
+        rejection_reason: input.rejection_reason ?? null,
+        refund_amount: input.refund_amount ?? null,
+        refund_method: refundMethod,
+        currency_code: input.currency_code ?? order.currency_code,
+        refund_bank_name: input.refund_bank_name ?? null,
+        refund_account_number: input.refund_account_number ?? null,
+        refund_account_holder: input.refund_account_holder ?? null,
+        orders_url: `${storefront}/id/account/orders/details/${order.id}`,
+      })
+    )
 
     const result = await sendHtmlEmail({
       to,
@@ -1019,7 +1349,7 @@ export const notifyDisputeUpdate = async (
 
     await logNotification(container, {
       to,
-      type: "dispute_update",
+      type: disputeStageTrigger(input.stage),
       reference_id: input.dispute_id,
       reference_type: "dispute",
       subject: rendered.subject,
@@ -1045,164 +1375,6 @@ export const notifyDisputeUpdate = async (
     )
     return { sent: false, error: (error as Error)?.message }
   }
-}
-
-/* -------------------------------------------------------------------------- */
-/* Abandoned cart reminder                                                     */
-/* -------------------------------------------------------------------------- */
-
-type AbandonedCartOptions = {
-  /** Only run for this specific cart (used by the Admin test button). */
-  cartId?: string
-  /** Ignore the delay threshold + sent flag. */
-  force?: boolean
-  /** Redirect the email to a specific address. */
-  overrideTo?: string
-  /** Override the default 60-minute threshold. */
-  delayMinutes?: number
-}
-
-export type AbandonedCartRunResult = {
-  processed: number
-  sent: number
-  skipped: number
-}
-
-type CartLike = {
-  id: string
-  email?: string | null
-  currency_code?: string | null
-  subtotal?: unknown
-  updated_at?: string | Date | null
-  metadata?: Record<string, unknown> | null
-  customer?: { first_name?: string | null; last_name?: string | null; email?: string | null } | null
-  items?: Array<{
-    product_title?: string | null
-    title?: string | null
-    variant_title?: string | null
-    quantity?: unknown
-    unit_price?: unknown
-    total?: unknown
-  }> | null
-}
-
-export const runAbandonedCartReminder = async (
-  container: MedusaContainer,
-  options: AbandonedCartOptions = {}
-): Promise<AbandonedCartRunResult> => {
-  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
-  const cartService = container.resolve(Modules.CART)
-
-  const delayMinutes = options.delayMinutes ?? getAbandonedDelayMinutes()
-  const threshold = Date.now() - delayMinutes * 60 * 1000
-
-  let carts: CartLike[]
-  try {
-    if (options.cartId) {
-      carts = (await cartService.listCarts(
-        { id: options.cartId },
-        { relations: ["items"], take: 1 }
-      )) as unknown as CartLike[]
-    } else {
-      carts = (await cartService.listCarts(
-        { completed_at: null },
-        { relations: ["items"], take: 200, order: { updated_at: "DESC" } }
-      )) as unknown as CartLike[]
-    }
-  } catch (error) {
-    logger.warn(
-      `[email-notification] Gagal memuat daftar cart: ${(error as Error)?.message}`
-    )
-    return { processed: 0, sent: 0, skipped: 0 }
-  }
-
-  const storefront = getStorefrontUrl()
-  let sent = 0
-  let skipped = 0
-
-  for (const cart of carts) {
-    const to = (options.overrideTo || cart.email || cart.customer?.email || "").trim()
-    const items = cart.items ?? []
-    const metadata = (cart.metadata ?? {}) as Record<string, unknown>
-
-    if (!to || items.length === 0) {
-      skipped++
-      continue
-    }
-
-    if (!options.force && metadata[ABANDONED_CART_FLAG]) {
-      skipped++
-      continue
-    }
-
-    const updatedAt = cart.updated_at ? new Date(cart.updated_at).getTime() : NaN
-    if (!options.force && !options.cartId && Number.isFinite(updatedAt) && updatedAt > threshold) {
-      // Recent activity - not abandoned yet.
-      skipped++
-      continue
-    }
-
-    const lineItems: OrderLineItem[] = items.map((item) => ({
-      title: (item.product_title || item.title || "Produk") as string,
-      variant_title: item.variant_title ?? null,
-      quantity: toNumber(item.quantity) || 1,
-      unit_price: toNumber(item.unit_price),
-      total: toNumber(item.total),
-    }))
-
-    const rendered = renderAbandonedCartEmail({
-      customer_name: fullName(cart.customer),
-      items: lineItems,
-      subtotal: toNumber(cart.subtotal),
-      currency_code: cart.currency_code,
-      cart_url: `${storefront}/id/cart`,
-    })
-
-    const result = await sendHtmlEmail({
-      to,
-      subject: rendered.subject,
-      html: rendered.html,
-      text: rendered.text,
-    })
-
-    if (result.delivered) {
-      sent++
-    }
-
-    // Store the timestamp so this cart is never reminded more than once.
-    try {
-      await cartService.updateCarts({
-        id: cart.id,
-        metadata: { ...metadata, [ABANDONED_CART_FLAG]: new Date().toISOString() },
-      })
-    } catch (error) {
-      logger.warn(
-        `[email-notification] Gagal menyimpan flag pengingat untuk cart ${cart.id}: ${
-          (error as Error)?.message
-        }`
-      )
-    }
-
-    await logNotification(container, {
-      to,
-      type: "abandoned_cart",
-      reference_id: cart.id,
-      reference_type: "cart",
-      subject: rendered.subject,
-      status: result.delivered ? "sent" : "failed",
-      error: result.error ?? null,
-      message_id: result.messageId ?? null,
-      payload: { cart_id: cart.id, subtotal: toNumber(cart.subtotal), currency: cart.currency_code },
-    })
-  }
-
-  if (sent > 0) {
-    logger.info(
-      `[email-notification] ${sent} pengingat belum checkout terkirim (diproses: ${carts.length}).`
-    )
-  }
-
-  return { processed: carts.length, sent, skipped }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1247,4 +1419,84 @@ export const sendSampleNotification = async (
   })
 
   return { sent: result.delivered, error: result.error }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Admin-created custom email type (manual / on-demand send)                   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Sends an admin-created email type. When an `order_id` is provided the order
+ * data fills the template placeholders; otherwise only the generic values
+ * (e.g. {{storefront_url}}, {{date}}) are available.
+ */
+export const sendCustomNotification = async (
+  container: MedusaContainer,
+  templateId: string,
+  options: { order_id?: string; to?: string } = {}
+): Promise<NotificationResult> => {
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+
+  try {
+    const service = resolveEmailNotificationService(container)
+    const template = await service
+      .retrieveEmailNotificationType(templateId)
+      .catch(() => undefined)
+
+    if (!template) {
+      logger.warn(`[email-notification] Tipe email ${templateId} tidak ditemukan.`)
+      return { sent: false, error: "Tipe email tidak ditemukan." }
+    }
+
+    const storefront = getStorefrontUrl()
+    const order = options.order_id
+      ? await fetchOrder(container, options.order_id)
+      : undefined
+
+    if (options.order_id && !order) {
+      return { sent: false, error: "Order tidak ditemukan." }
+    }
+
+    const to = (options.to || order?.email || order?.customer?.email || "").trim()
+    if (!to) {
+      return { sent: false, error: "Alamat email tujuan tidak tersedia." }
+    }
+
+    const rendered = renderCustomEmail(
+      { name: template.name, subject: template.subject, body: template.body },
+      buildCustomContext(order, storefront)
+    )
+
+    const result = await sendHtmlEmail({
+      to,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    })
+
+    await logNotification(container, {
+      to,
+      type: `custom:${template.key}`,
+      reference_id: order?.id ?? template.id,
+      reference_type: order ? "order" : "email_type",
+      subject: rendered.subject,
+      status: result.delivered ? "sent" : "failed",
+      error: result.error ?? null,
+      message_id: result.messageId ?? null,
+      payload: {
+        email_type_id: template.id,
+        email_type_key: template.key,
+        order_id: order?.id ?? null,
+      },
+    })
+
+    return { sent: result.delivered, error: result.error }
+  } catch (error) {
+    logger.warn(
+      `[email-notification] Gagal mengirim tipe email ${templateId}: ${
+        (error as Error)?.message
+      }`
+    )
+    return { sent: false, error: (error as Error)?.message }
+  }
 }

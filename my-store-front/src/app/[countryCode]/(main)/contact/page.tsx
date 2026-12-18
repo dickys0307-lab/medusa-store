@@ -1,16 +1,40 @@
 import { Metadata } from "next"
 
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { BRAND_GOLD, BRAND_NAVY, BRAND_SLATE, BRAND_WARM_GRAY } from "@lib/brand"
+import {
+  BRAND_GOLD,
+  BRAND_NAVY,
+  BRAND_SLATE,
+  BRAND_WARM_GRAY,
+  SUPPORT_PHONE_DISPLAY,
+  SUPPORT_WHATSAPP_URL,
+} from "@lib/brand"
 
 export const metadata: Metadata = {
   title: "Contact Us",
   description: "Get in touch with our team.",
 }
 
-const DETAILS = [
-  { label: "Email", value: "hello@norda.store", accent: BRAND_NAVY },
-  { label: "Phone", value: "+1 (555) 014-2280", accent: BRAND_GOLD },
+type ContactDetail = {
+  label: string
+  value: string
+  accent: string
+  href?: string
+}
+
+const DETAILS: ContactDetail[] = [
+  {
+    label: "WhatsApp",
+    value: SUPPORT_PHONE_DISPLAY,
+    accent: BRAND_GOLD,
+    href: SUPPORT_WHATSAPP_URL,
+  },
+  {
+    label: "Email",
+    value: "hello@norda.store",
+    accent: BRAND_NAVY,
+    href: "mailto:hello@norda.store",
+  },
   { label: "Hours", value: "Mon–Fri, 9:00–17:00", accent: BRAND_NAVY },
   { label: "Studio", value: "24 Harbour Lane, Suite 5", accent: BRAND_GOLD },
 ]
@@ -52,7 +76,19 @@ export default function ContactPage() {
             >
               {detail.label}
             </span>
-            <span className="text-base-semi text-black">{detail.value}</span>
+            {detail.href ? (
+              <a
+                href={detail.href}
+                target={detail.href.startsWith("http") ? "_blank" : undefined}
+                rel={detail.href.startsWith("http") ? "noreferrer" : undefined}
+                className="text-base-semi text-black underline decoration-2 underline-offset-4 transition-colors hover:text-[#0F3B59]"
+                style={{ textDecorationColor: BRAND_GOLD }}
+              >
+                {detail.value}
+              </a>
+            ) : (
+              <span className="text-base-semi text-black">{detail.value}</span>
+            )}
           </div>
         ))}
       </div>
@@ -75,6 +111,15 @@ export default function ContactPage() {
           >
             Shop now
           </LocalizedClientLink>
+          <a
+            href={SUPPORT_WHATSAPP_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-circle border px-7 py-3 text-base-semi transition-colors hover:bg-black hover:text-white"
+            style={{ borderColor: BRAND_NAVY, color: BRAND_NAVY }}
+          >
+            Chat WhatsApp
+          </a>
           <a
             href="mailto:hello@norda.store"
             className="rounded-circle border px-7 py-3 text-base-semi transition-colors hover:bg-black hover:text-white"

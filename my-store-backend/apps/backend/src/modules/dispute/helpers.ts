@@ -64,6 +64,40 @@ export const REFUND_METHOD_LABEL: Record<RefundMethod, string> = {
   other: "Lainnya",
 }
 
+/**
+ * Metadata keys under which a customer stores their refund bank account
+ * (`customer.metadata`). Shared by the store + admin routes and mirrored by the
+ * storefront `lib/util/refund-account.ts` so the field names never drift.
+ */
+export const REFUND_ACCOUNT_METADATA_KEYS = {
+  bank_name: "refund_bank_name",
+  account_number: "refund_account_number",
+  account_holder: "refund_account_holder",
+} as const
+
+export type RefundAccountSnapshot = {
+  bank_name: string | null
+  account_number: string | null
+  account_holder: string | null
+}
+
+/** Reads the customer's saved refund account from their metadata (or nulls). */
+export const readRefundAccount = (
+  metadata?: Record<string, unknown> | null
+): RefundAccountSnapshot => {
+  const meta = metadata ?? {}
+  const read = (key: string): string | null => {
+    const value = meta[key]
+    return typeof value === "string" && value.trim() ? value.trim() : null
+  }
+
+  return {
+    bank_name: read(REFUND_ACCOUNT_METADATA_KEYS.bank_name),
+    account_number: read(REFUND_ACCOUNT_METADATA_KEYS.account_number),
+    account_holder: read(REFUND_ACCOUNT_METADATA_KEYS.account_holder),
+  }
+}
+
 /** Statuses that still occupy an "open" slot and block a duplicate request. */
 export const ACTIVE_DISPUTE_STATUSES: DisputeStatus[] = [
   "submitted",

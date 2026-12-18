@@ -3,16 +3,18 @@
 import { clx } from "@medusajs/ui"
 import { useSearchParams } from "next/navigation"
 
-const STEPS = [
-  { key: "address", label: "Address" },
-  { key: "delivery", label: "Delivery" },
-  { key: "payment", label: "Payment" },
-  { key: "review", label: "Review" },
-]
+import { useTranslations } from "@lib/context/locale-context"
 
 const CheckoutSteps = () => {
+  const t = useTranslations()
   const searchParams = useSearchParams()
   const currentStep = searchParams.get("step") ?? "address"
+  const STEPS = [
+    { key: "address", label: t.checkout.stepAddress },
+    { key: "delivery", label: t.checkout.stepDelivery },
+    { key: "payment", label: t.checkout.stepPayment },
+    { key: "review", label: t.checkout.stepReview },
+  ]
   const activeIndex = Math.max(
     0,
     STEPS.findIndex((step) => step.key === currentStep)

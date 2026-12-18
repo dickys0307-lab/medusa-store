@@ -5,6 +5,7 @@ import { clx } from "@medusajs/ui"
 import { useEffect, useMemo, useState } from "react"
 
 import { getOrderReviewState } from "@lib/data/reviews"
+import { format, useTranslations } from "@lib/context/locale-context"
 import { isOrderReviewable } from "@lib/util/order-status"
 import {
   countReviewedItems,
@@ -69,14 +70,15 @@ const dedupeByProduct = (
  * reviews are merged in later from the (authoritative) backend state.
  */
 const buildItemsFromOrder = (
-  order: HttpTypes.StoreOrder
+  order: HttpTypes.StoreOrder,
+  fallbackTitle: string
 ): ReviewEligibilityItem[] =>
   (order.items ?? [])
     .filter((item) => Boolean(item.product_id))
     .map((item) => ({
       product_id: item.product_id as string,
       variant_id: item.variant_id ?? null,
-      title: item.product_title ?? item.title ?? "Produk",
+      title: item.product_title ?? item.title ?? fallbackTitle,
       variant_title: item.variant_title ?? null,
       thumbnail: item.thumbnail ?? null,
       quantity: Number(item.quantity ?? 0),
@@ -84,6 +86,7 @@ const buildItemsFromOrder = (
     }))
 
 const OrderReviews = ({ order }: OrderReviewsProps) => {
+  const t = useTranslations()
   const [state, setState] = useState<OrderReviewState | null>(null)
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState<string | null>(null)
@@ -109,7 +112,10 @@ const OrderReviews = ({ order }: OrderReviewsProps) => {
     }
   }, [order.id])
 
-  const fallbackItems = useMemo(() => buildItemsFromOrder(order), [order])
+  const fallbackItems = useMemo(
+    () => buildItemsFromOrder(order, t.order.productFallback),
+    [order, t.order.productFallback]
+  )
 
   const items = useMemo(
     () => dedupeByProduct(state?.items?.length ? state.items : fallbackItems),
@@ -142,14 +148,17 @@ const OrderReviews = ({ order }: OrderReviewsProps) => {
     <section className="brand-card" data-testid="order-reviews-section">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <span className="brand-eyebrow">Ulasan</span>
+          <span className="brand-eyebrow">{t.order.reviewsEyebrow}</span>
           <h2 className="mt-1 text-xl font-semibold text-[#0F3B59]">
-            Ulasan Produk
+            {t.order.productReviews}
           </h2>
         </div>
         {isCompleted && items.length > 0 && (
           <span className="brand-badge-navy shrink-0">
-            {reviewedCount}/{items.length} diulas
+            {format(t.order.reviewedCount, {
+              done: reviewedCount,
+              total: items.length,
+            })}
           </span>
         )}
       </div>
@@ -172,11 +181,10 @@ const OrderReviews = ({ order }: OrderReviewsProps) => {
           </span>
           <div>
             <p className="text-sm font-semibold text-[#0F3B59]">
-              Ulasan tersedia setelah pesanan Selesai
+              {t.order.reviewsLockedTitle}
             </p>
             <p className="mt-1 text-xs leading-5 text-[#5B7080]">
-              Kamu bisa memberi rating &amp; ulasan begitu pesanan ini
-              berstatus Selesai. Saat ini pesanan masih dalam proses.
+              {t.order.reviewsLockedBody}
             </p>
           </div>
         </div>
@@ -208,12 +216,12 @@ const OrderReviews = ({ order }: OrderReviewsProps) => {
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                       <StarRating value={review.rating} size="sm" />
                       <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#166534]">
-                        Sudah diulas
+                        {t.order.alreadyReviewed}
                       </span>
                     </div>
                   ) : (
                     <span className="mt-1 w-fit rounded-full bg-[#FDF3DE] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#8A6414]">
-                      Belum diulas
+                      {t.order.notReviewed}
                     </span>
                   )}
                 </div>
@@ -229,7 +237,7 @@ const OrderReviews = ({ order }: OrderReviewsProps) => {
                   )}
                   data-testid={`write-review-${item.product_id}`}
                 >
-                  {review ? "Edit Ulasan" : "Tulis Ulasan"}
+                  {review ? t.order.editReview : t.order.writeReviewCta}
                 </button>
               </li>
             )

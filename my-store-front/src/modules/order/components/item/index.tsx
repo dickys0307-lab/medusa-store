@@ -1,5 +1,8 @@
+"use client"
+
 import { HttpTypes } from "@medusajs/types"
 
+import { useTranslations } from "@lib/context/locale-context"
 import LineItemOptions from "@modules/common/components/line-item-options"
 import LineItemPrice from "@modules/common/components/line-item-price"
 import LineItemUnitPrice from "@modules/common/components/line-item-unit-price"
@@ -11,6 +14,7 @@ type ItemProps = {
 }
 
 const Item = ({ item, currencyCode }: ItemProps) => {
+  const t = useTranslations()
   return (
     <li
       className="flex items-center gap-4 py-5 first:pt-4 last:pb-4"
@@ -32,7 +36,7 @@ const Item = ({ item, currencyCode }: ItemProps) => {
           data-testid="product-variant"
         />
         <span className="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-[#EAF1F7] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F3B59]">
-          Qty
+          {t.order.qtyLabel}
           <span data-testid="product-quantity">{item.quantity}</span>
         </span>
       </div>
@@ -45,7 +49,7 @@ const Item = ({ item, currencyCode }: ItemProps) => {
             style="tight"
             currencyCode={currencyCode}
           />
-          <span className="sr-only"> each</span>
+          <span className="sr-only"> {t.order.eachLabel}</span>
         </div>
       </div>
     </li>

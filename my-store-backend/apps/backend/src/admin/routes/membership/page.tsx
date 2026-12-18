@@ -2,6 +2,7 @@ import { defineRouteConfig } from "@medusajs/admin-sdk"
 import {
   Badge,
   Button,
+  Checkbox,
   Container,
   FocusModal,
   Heading,
@@ -26,6 +27,18 @@ type VoucherTemplate = {
   discount_value: number
   min_purchase?: number | null
   valid_days?: number
+  promotion_id?: string | null
+}
+
+type VoucherTarget = "general" | "member" | "both"
+
+type VoucherPromotionOption = {
+  id: string
+  code: string
+  target_audience: VoucherTarget
+  discount_type: "percentage" | "fixed" | "free_shipping"
+  discount_value: number
+  status: string
 }
 
 type MembershipPlan = {
@@ -67,6 +80,31 @@ type MembershipVoucher = {
   discount_value: number
   status: string
   expires_at: string | null
+  customer?: {
+    email?: string | null
+    first_name?: string | null
+    last_name?: string | null
+  } | null
+}
+
+type PlanVoucher = {
+  title: string
+  description: string | null
+  discount_type: "percentage" | "fixed" | "free_shipping"
+  discount_value: number
+  min_purchase: number | null
+  valid_days: number
+  promotion_id: string | null
+  code: string | null
+  target_audience: VoucherTarget
+  status: string
+}
+
+type PlanVoucherGroup = {
+  plan_id: string
+  plan_name: string
+  is_active: boolean
+  vouchers: PlanVoucher[]
 }
 
 const MembershipIcon = () => (
@@ -111,6 +149,25 @@ const STATUS_COLOR: Record<string, "green" | "orange" | "red" | "grey"> = {
   used: "grey",
 }
 
+const TARGET_LABEL: Record<VoucherTarget, string> = {
+  general: "General",
+  member: "Member",
+  both: "Keduanya",
+}
+
+const TARGET_COLOR: Record<VoucherTarget, "grey" | "purple" | "green"> = {
+  general: "grey",
+  member: "purple",
+  both: "green",
+}
+
+const formatDiscount = (option: VoucherPromotionOption) =>
+  option.discount_type === "percentage"
+    ? `${option.discount_value}%`
+    : option.discount_type === "free_shipping"
+      ? "Gratis ongkir"
+      : formatRupiah(option.discount_value)
+
 const fetchJson = async <T,>(url: string, init?: RequestInit): Promise<T> => {
   const response = await fetch(url, {
     credentials: "include",
@@ -144,7 +201,8 @@ const MembershipPage = () => {
   const [price, setPrice] = useState("")
   const [durationDays, setDurationDays] = useState("30")
   const [benefitsText, setBenefitsText] = useState("")
-  const [templatesText, setTemplatesText] = useState("")
+  const [selectedVoucherIds, setSelectedVoucherIds] = useState<string[]>([])
+  const [legacyVoucherCount, setLegacyVoucherCount] = useState(0)
   const [active, setActive] = useState(true)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -162,12 +220,25 @@ const MembershipPage = () => {
   const vouchersQuery = useQuery({
     queryKey: ["membership", "vouchers"],
     queryFn: () =>
-      fetchJson<{ vouchers: MembershipVoucher[] }>("/admin/membership/vouchers"),
+      fetchJson<{
+        plans: PlanVoucherGroup[]
+        vouchers: MembershipVoucher[]
+      }>("/admin/membership/vouchers"),
+  })
+
+  const promotionsQuery = useQuery({
+    queryKey: ["membership", "promotions"],
+    queryFn: () =>
+      fetchJson<{ promotions: VoucherPromotionOption[] }>(
+        "/admin/membership/promotions"
+      ),
   })
 
   const plans = plansQuery.data?.plans ?? []
   const members = membersQuery.data?.members ?? []
   const vouchers = vouchersQuery.data?.vouchers ?? []
+  const planVoucherGroups = vouchersQuery.data?.plans ?? []
+  const promotionOptions = promotionsQuery.data?.promotions ?? []
 
   const resetForm = () => {
     setEditingId(null)
@@ -176,7 +247,8 @@ const MembershipPage = () => {
     setPrice("")
     setDurationDays("30")
     setBenefitsText("")
-    setTemplatesText("")
+    setSelectedVoucherIds([])
+    setLegacyVoucherCount(0)
     setActive(true)
     setFormError(null)
   }
@@ -203,6 +275,8 @@ const MembershipPage = () => {
     onSuccess: () => {
       toast.success(editingId ? "Paket diperbarui." : "Paket dibuat.")
       invalidatePlans()
+      // The Voucher tab mirrors each plan's selected vouchers, so refresh it too.
+      queryClient.invalidateQueries({ queryKey: ["membership", "vouchers"] })
       closeModal()
     },
     onError: (error: Error) => toast.error(error.message),
@@ -244,7 +318,15 @@ const MembershipPage = () => {
     setPrice(String(plan.price ?? 0))
     setDurationDays(String(plan.duration_days ?? 30))
     setBenefitsText((plan.benefits ?? []).join("\n"))
-    setTemplatesText(JSON.stringify(plan.voucher_templates ?? [], null, 2))
+    setSelectedVoucherIds(
+      (plan.voucher_templates ?? [])
+        .map((template) => template.promotion_id)
+        .filter((id): id is string => Boolean(id))
+    )
+    setLegacyVoucherCount(
+      (plan.voucher_templates ?? []).filter((template) => !template.promotion_id)
+        .length
+    )
     setActive(plan.is_active)
     setFormError(null)
     setOpen(true)
@@ -253,16 +335,6 @@ const MembershipPage = () => {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setFormError(null)
-
-    let templates: unknown = []
-    if (templatesText.trim()) {
-      try {
-        templates = JSON.parse(templatesText)
-      } catch {
-        setFormError("Format voucher (JSON) tidak valid.")
-        return
-      }
-    }
 
     const payload = {
       name,
@@ -273,7 +345,7 @@ const MembershipPage = () => {
         .split("\n")
         .map((line) => line.trim())
         .filter(Boolean),
-      voucher_templates: templates,
+      voucher_promotion_ids: selectedVoucherIds,
       is_active: active,
     }
 
@@ -504,60 +576,223 @@ const MembershipPage = () => {
         </Tabs.Content>
 
         <Tabs.Content value="vouchers" className="px-6 py-4">
-          {vouchersQuery.isLoading ? (
-            <Text size="small">Memuat voucher…</Text>
-          ) : vouchers.length === 0 ? (
-            <Text size="small" className="text-ui-fg-subtle">
-              Belum ada voucher yang diterbitkan.
-            </Text>
-          ) : (
-            <Table>
-              <Table.Header>
-                <Table.Row>
-                  <Table.HeaderCell>Kode</Table.HeaderCell>
-                  <Table.HeaderCell>Judul</Table.HeaderCell>
-                  <Table.HeaderCell>Nilai</Table.HeaderCell>
-                  <Table.HeaderCell>Berlaku s/d</Table.HeaderCell>
-                  <Table.HeaderCell>Status</Table.HeaderCell>
-                </Table.Row>
-              </Table.Header>
-              <Table.Body>
-                {vouchers.map((voucher) => (
-                  <Table.Row key={voucher.id}>
-                    <Table.Cell>
-                      <Badge size="2xsmall" color="grey">
-                        {voucher.promo_code}
-                      </Badge>
-                    </Table.Cell>
-                    <Table.Cell>
-                      <Text size="small" leading="compact">
-                        {voucher.title}
-                      </Text>
-                    </Table.Cell>
-                    <Table.Cell>
-                      <Text size="small" leading="compact">
-                        {voucher.discount_type === "percentage"
-                          ? `${voucher.discount_value}%`
-                          : formatRupiah(voucher.discount_value)}
-                      </Text>
-                    </Table.Cell>
-                    <Table.Cell>
-                      <Text size="xsmall" leading="compact">
-                        {formatDate(voucher.expires_at)}
-                      </Text>
-                    </Table.Cell>
-                    <Table.Cell>
-                      <StatusBadge
-                        color={STATUS_COLOR[voucher.status] ?? "grey"}
-                      >
-                        {voucher.status}
-                      </StatusBadge>
-                    </Table.Cell>
-                  </Table.Row>
-                ))}
-              </Table.Body>
-            </Table>
-          )}
+          <div className="flex flex-col gap-y-8">
+            <div className="flex flex-col gap-y-3">
+              <div>
+                <Heading level="h2" className="text-base">
+                  Voucher Paket VIP
+                </Heading>
+                <Text
+                  size="small"
+                  leading="compact"
+                  className="mt-1 text-ui-fg-subtle"
+                >
+                  Voucher yang saat ini ditautkan ke tiap paket. Ubah pilihan
+                  lewat tab &ldquo;Paket VIP&rdquo; &rarr; Edit agar daftar ini
+                  ikut berubah.
+                </Text>
+              </div>
+
+              {vouchersQuery.isLoading ? (
+                <Text size="small">Memuat voucher paket…</Text>
+              ) : planVoucherGroups.length === 0 ? (
+                <Text size="small" className="text-ui-fg-subtle">
+                  Belum ada paket VIP.
+                </Text>
+              ) : (
+                <div className="flex flex-col gap-y-4">
+                  {planVoucherGroups.map((group) => (
+                    <div
+                      key={group.plan_id}
+                      className="overflow-hidden rounded-lg border border-ui-border-base"
+                    >
+                      <div className="flex items-center justify-between gap-x-3 border-b border-ui-border-base bg-ui-bg-subtle px-4 py-3">
+                        <Text size="small" leading="compact" weight="plus">
+                          {group.plan_name}
+                        </Text>
+                        <StatusBadge
+                          color={group.is_active ? "green" : "orange"}
+                        >
+                          {group.is_active ? "Aktif" : "Nonaktif"}
+                        </StatusBadge>
+                      </div>
+
+                      {group.vouchers.length === 0 ? (
+                        <div className="px-4 py-3">
+                          <Text size="xsmall" className="text-ui-fg-subtle">
+                            Belum ada voucher dipilih. Buat voucher di menu
+                            Promotions (target Member/Keduanya), lalu tautkan pada
+                            paket ini.
+                          </Text>
+                        </div>
+                      ) : (
+                        <Table>
+                          <Table.Header>
+                            <Table.Row>
+                              <Table.HeaderCell>Voucher</Table.HeaderCell>
+                              <Table.HeaderCell>Kode</Table.HeaderCell>
+                              <Table.HeaderCell>Nilai</Table.HeaderCell>
+                              <Table.HeaderCell>Target</Table.HeaderCell>
+                              <Table.HeaderCell>Status</Table.HeaderCell>
+                            </Table.Row>
+                          </Table.Header>
+                          <Table.Body>
+                            {group.vouchers.map((voucher, index) => (
+                              <Table.Row
+                                key={`${group.plan_id}-${
+                                  voucher.promotion_id ?? index
+                                }`}
+                              >
+                                <Table.Cell>
+                                  <Text size="small" leading="compact">
+                                    {voucher.title}
+                                  </Text>
+                                </Table.Cell>
+                                <Table.Cell>
+                                  {voucher.code ? (
+                                    <Badge size="2xsmall" color="grey">
+                                      {voucher.code}
+                                    </Badge>
+                                  ) : (
+                                    <Text
+                                      size="xsmall"
+                                      leading="compact"
+                                      className="text-ui-fg-subtle"
+                                    >
+                                      Dibuat saat aktivasi
+                                    </Text>
+                                  )}
+                                </Table.Cell>
+                                <Table.Cell>
+                                  <Text size="small" leading="compact">
+                                    {voucher.discount_type === "percentage"
+                                      ? `${voucher.discount_value}%`
+                                      : voucher.discount_type ===
+                                          "free_shipping"
+                                        ? `Gratis ongkir s/d ${formatRupiah(
+                                            voucher.discount_value
+                                          )}`
+                                        : formatRupiah(voucher.discount_value)}
+                                  </Text>
+                                </Table.Cell>
+                                <Table.Cell>
+                                  <Badge
+                                    size="2xsmall"
+                                    color={
+                                      TARGET_COLOR[voucher.target_audience]
+                                    }
+                                  >
+                                    {TARGET_LABEL[voucher.target_audience]}
+                                  </Badge>
+                                </Table.Cell>
+                                <Table.Cell>
+                                  <StatusBadge
+                                    color={
+                                      STATUS_COLOR[voucher.status] ?? "grey"
+                                    }
+                                  >
+                                    {voucher.status}
+                                  </StatusBadge>
+                                </Table.Cell>
+                              </Table.Row>
+                            ))}
+                          </Table.Body>
+                        </Table>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-y-3">
+              <div>
+                <Heading level="h2" className="text-base">
+                  Voucher Terbit ke Member
+                </Heading>
+                <Text
+                  size="small"
+                  leading="compact"
+                  className="mt-1 text-ui-fg-subtle"
+                >
+                  Riwayat voucher yang sudah diterbitkan otomatis saat membership
+                  diaktifkan.
+                </Text>
+              </div>
+
+              {vouchers.length === 0 ? (
+                <Text size="small" className="text-ui-fg-subtle">
+                  Belum ada voucher yang diterbitkan.
+                </Text>
+              ) : (
+                <Table>
+                  <Table.Header>
+                    <Table.Row>
+                      <Table.HeaderCell>Kode</Table.HeaderCell>
+                      <Table.HeaderCell>Judul</Table.HeaderCell>
+                      <Table.HeaderCell>Member</Table.HeaderCell>
+                      <Table.HeaderCell>Nilai</Table.HeaderCell>
+                      <Table.HeaderCell>Berlaku s/d</Table.HeaderCell>
+                      <Table.HeaderCell>Status</Table.HeaderCell>
+                    </Table.Row>
+                  </Table.Header>
+                  <Table.Body>
+                    {vouchers.map((voucher) => (
+                      <Table.Row key={voucher.id}>
+                        <Table.Cell>
+                          <Badge size="2xsmall" color="grey">
+                            {voucher.promo_code}
+                          </Badge>
+                        </Table.Cell>
+                        <Table.Cell>
+                          <Text size="small" leading="compact">
+                            {voucher.title}
+                          </Text>
+                        </Table.Cell>
+                        <Table.Cell>
+                          <div className="flex flex-col">
+                            <Text size="small" leading="compact">
+                              {voucher.customer?.first_name
+                                ? `${voucher.customer.first_name} ${
+                                    voucher.customer.last_name ?? ""
+                                  }`.trim()
+                                : "—"}
+                            </Text>
+                            <Text
+                              size="xsmall"
+                              leading="compact"
+                              className="text-ui-fg-subtle"
+                            >
+                              {voucher.customer?.email ?? voucher.customer_id}
+                            </Text>
+                          </div>
+                        </Table.Cell>
+                        <Table.Cell>
+                          <Text size="small" leading="compact">
+                            {voucher.discount_type === "percentage"
+                              ? `${voucher.discount_value}%`
+                              : formatRupiah(voucher.discount_value)}
+                          </Text>
+                        </Table.Cell>
+                        <Table.Cell>
+                          <Text size="xsmall" leading="compact">
+                            {formatDate(voucher.expires_at)}
+                          </Text>
+                        </Table.Cell>
+                        <Table.Cell>
+                          <StatusBadge
+                            color={STATUS_COLOR[voucher.status] ?? "grey"}
+                          >
+                            {voucher.status}
+                          </StatusBadge>
+                        </Table.Cell>
+                      </Table.Row>
+                    ))}
+                  </Table.Body>
+                </Table>
+              )}
+            </div>
+          </div>
         </Tabs.Content>
       </Tabs>
 
@@ -653,19 +888,83 @@ const MembershipPage = () => {
               </div>
 
               <div className="flex flex-col gap-y-2">
-                <Label htmlFor="mp-templates" size="small" weight="plus">
-                  Paket Voucher (JSON)
-                </Label>
-                <Textarea
-                  id="mp-templates"
-                  value={templatesText}
-                  onChange={(event) => setTemplatesText(event.target.value)}
-                  rows={10}
-                  className="font-mono text-xs"
-                  placeholder={`[\n  {\n    "title": "Diskon Belanja 15%",\n    "discount_type": "percentage",\n    "discount_value": 15,\n    "valid_days": 30\n  }\n]`}
-                />
+                <div className="flex items-center justify-between">
+                  <Label size="small" weight="plus">
+                    Voucher Member (dari Promotions)
+                  </Label>
+                  <Text size="xsmall" className="text-ui-fg-subtle">
+                    {selectedVoucherIds.length} dipilih
+                  </Text>
+                </div>
+
+                {promotionsQuery.isLoading ? (
+                  <Text size="small">Memuat voucher…</Text>
+                ) : promotionOptions.length === 0 ? (
+                  <div className="rounded-lg border border-ui-border-base bg-ui-bg-subtle px-4 py-3">
+                    <Text size="small" leading="compact" weight="plus">
+                      Belum ada voucher bertarget Member atau Keduanya.
+                    </Text>
+                    <Text
+                      size="xsmall"
+                      leading="compact"
+                      className="mt-1 text-ui-fg-subtle"
+                    >
+                      Buat voucher di menu Promotions, lalu atur Target / Akses ke
+                      &ldquo;Member&rdquo; atau &ldquo;Keduanya&rdquo; agar muncul
+                      di sini.
+                    </Text>
+                  </div>
+                ) : (
+                  <div className="flex max-h-64 flex-col gap-y-1 overflow-auto rounded-lg border border-ui-border-base p-2">
+                    {promotionOptions.map((option) => {
+                      const checked = selectedVoucherIds.includes(option.id)
+                      return (
+                        <label
+                          key={option.id}
+                          className="flex cursor-pointer items-center justify-between gap-x-3 rounded-md px-2 py-2 hover:bg-ui-bg-subtle"
+                        >
+                          <div className="flex items-center gap-x-3">
+                            <Checkbox
+                              checked={checked}
+                              onCheckedChange={(value) =>
+                                setSelectedVoucherIds((prev) =>
+                                  value === true
+                                    ? [...prev, option.id]
+                                    : prev.filter((id) => id !== option.id)
+                                )
+                              }
+                            />
+                            <div className="flex flex-col">
+                              <Text size="small" leading="compact" weight="plus">
+                                {option.code}
+                              </Text>
+                              <Text
+                                size="xsmall"
+                                leading="compact"
+                                className="text-ui-fg-subtle"
+                              >
+                                {formatDiscount(option)}
+                              </Text>
+                            </div>
+                          </div>
+                          <Badge
+                            size="2xsmall"
+                            color={TARGET_COLOR[option.target_audience]}
+                          >
+                            {TARGET_LABEL[option.target_audience]}
+                          </Badge>
+                        </label>
+                      )
+                    })}
+                  </div>
+                )}
+
                 <Text size="xsmall" className="text-ui-fg-subtle">
-                  discount_type: percentage | fixed | free_shipping.
+                  Voucher diambil dari menu Promotions (target Member / Keduanya).
+                  Voucher terpilih otomatis diterbitkan saat member baru diaktifkan.
+                  {legacyVoucherCount > 0
+                    ? ` ${legacyVoucherCount} voucher bawaan paket ini tetap dipertahankan.`
+                    : ""}
                 </Text>
               </div>
 

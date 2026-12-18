@@ -4,6 +4,9 @@ import { CheckCircleSolid } from "@medusajs/icons"
 import { clx } from "@medusajs/ui"
 import React from "react"
 
+import { format } from "@lib/i18n"
+import { useTranslations } from "@lib/context/locale-context"
+
 type CheckoutStepProps = {
   step: number
   title: string
@@ -25,6 +28,7 @@ const CheckoutStep = ({
   summary,
   "data-testid": dataTestId,
 }: CheckoutStepProps) => {
+  const t = useTranslations()
   return (
     <section
       className={clx(
@@ -55,7 +59,7 @@ const CheckoutStep = ({
           </span>
           <div>
             <span className="block text-[9px] font-semibold uppercase tracking-[0.2em] text-[#8AA0AE]">
-              Step {step}
+              {format(t.checkout.stepLabel, { step })}
             </span>
             <h2 className="mt-0.5 text-base font-semibold text-[#0F3B59] sm:text-lg">
               {title}
@@ -70,13 +74,13 @@ const CheckoutStep = ({
             className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#0F3B59]/20 bg-white px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#0F3B59] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#0F3B59] hover:bg-[#0F3B59] hover:text-white"
             data-testid="checkout-step-edit-button"
           >
-            Edit
+            {t.common.edit}
             <span aria-hidden>&#8594;</span>
           </button>
         ) : isOpen ? (
           <span className="hidden shrink-0 items-center gap-1.5 rounded-full bg-[#FDF3DE] px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8A6414] sm:inline-flex">
             <span className="h-1.5 w-1.5 rounded-full bg-[#DBA12C]" />
-            In progress
+            {t.checkout.inProgress}
           </span>
         ) : null}
       </div>

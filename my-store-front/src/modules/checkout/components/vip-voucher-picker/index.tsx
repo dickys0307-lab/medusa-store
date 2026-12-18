@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation"
 import { BRAND_GOLD, BRAND_NAVY } from "@lib/brand"
 import { applyPromotions } from "@lib/data/cart"
 import type { StoreMembershipVoucher } from "@lib/data/membership"
+import { format } from "@lib/i18n"
+import { useTranslations } from "@lib/context/locale-context"
 import { formatVoucherValue } from "@modules/membership/components/voucher-card"
 
 type CheckoutCart = {
@@ -25,6 +27,7 @@ const VipVoucherPicker = ({
   cart: CheckoutCart
   vouchers: StoreMembershipVoucher[]
 }) => {
+  const t = useTranslations()
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -68,7 +71,7 @@ const VipVoucherPicker = ({
         await applyPromotions(nextCodes)
         router.refresh()
       } catch (err: any) {
-        setError(err?.message || "Gagal menerapkan voucher. Coba lagi.")
+        setError(err?.message || t.checkout.vipApplyFailed)
       } finally {
         setBusyCode(null)
       }
@@ -86,10 +89,10 @@ const VipVoucherPicker = ({
             className="h-1.5 w-1.5 rounded-full"
             style={{ backgroundColor: BRAND_GOLD }}
           />
-          Pilih Voucher VIP Saya
+          {t.checkout.vipPickerTitle}
         </span>
         <span className="rounded-full bg-[#EAF1F7] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#0F3B59]">
-          {available.length} tersedia
+          {format(t.checkout.vipAvailable, { count: available.length })}
         </span>
       </div>
 
@@ -140,7 +143,7 @@ const VipVoucherPicker = ({
                 className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em]"
                 style={{ color: applied ? "#8A6414" : "#5B7080" }}
               >
-                {busy ? "..." : applied ? "Terpasang" : "Pakai"}
+                {busy ? "..." : applied ? t.checkout.vipApplied : t.checkout.vipUse}
               </span>
             </button>
           )
@@ -155,8 +158,7 @@ const VipVoucherPicker = ({
 
       {appliedVoucher ? (
         <p className="text-[11px] text-[#8A6414]">
-          Voucher {appliedVoucher.title} terpasang — total di bawah sudah
-          terpotong.
+          {format(t.checkout.vipAppliedNote, { title: appliedVoucher.title })}
         </p>
       ) : null}
     </div>

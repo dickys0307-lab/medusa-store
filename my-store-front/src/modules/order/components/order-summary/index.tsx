@@ -1,3 +1,6 @@
+"use client"
+
+import { useTranslations } from "@lib/context/locale-context"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
 
@@ -8,6 +11,7 @@ type OrderSummaryProps = {
 }
 
 const OrderSummary = ({ order }: OrderSummaryProps) => {
+  const t = useTranslations()
   const getAmount = (amount?: number | null) => {
     if (!amount) {
       return convertToLocale({
@@ -24,14 +28,14 @@ const OrderSummary = ({ order }: OrderSummaryProps) => {
 
   return (
     <div>
-      <span className="brand-eyebrow">Summary</span>
+      <span className="brand-eyebrow">{t.order.summaryEyebrow}</span>
       <h2 className="mb-5 mt-1 text-xl font-semibold text-[#0F3B59]">
-        Order summary
+        {t.order.summary}
       </h2>
 
       <div className="flex flex-col gap-2.5 text-sm text-[#5B7080]">
         <div className="flex items-center justify-between">
-          <span>Subtotal</span>
+          <span>{t.common.subtotal}</span>
           <span className="font-medium text-[#0F3B59]">
             {getAmount(order.subtotal)}
           </span>
@@ -39,7 +43,7 @@ const OrderSummary = ({ order }: OrderSummaryProps) => {
 
         {order.discount_total > 0 && (
           <div className="flex items-center justify-between">
-            <span>Discount</span>
+            <span>{t.common.discount}</span>
             <span className="font-medium text-[#8A6414]">
               - {getAmount(order.discount_total)}
             </span>
@@ -48,7 +52,7 @@ const OrderSummary = ({ order }: OrderSummaryProps) => {
 
         {order.gift_card_total > 0 && (
           <div className="flex items-center justify-between">
-            <span>Gift card</span>
+            <span>{t.order.giftCard}</span>
             <span className="font-medium text-[#8A6414]">
               - {getAmount(order.gift_card_total)}
             </span>
@@ -56,14 +60,14 @@ const OrderSummary = ({ order }: OrderSummaryProps) => {
         )}
 
         <div className="flex items-center justify-between">
-          <span>Shipping</span>
+          <span>{t.common.shipping}</span>
           <span className="font-medium text-[#0F3B59]">
             {getAmount(order.shipping_total)}
           </span>
         </div>
 
         <div className="flex items-center justify-between">
-          <span>Taxes</span>
+          <span>{t.order.taxes}</span>
           <span className="font-medium text-[#0F3B59]">
             {getAmount(order.tax_total)}
           </span>
@@ -76,7 +80,7 @@ const OrderSummary = ({ order }: OrderSummaryProps) => {
       />
 
       <div className="flex items-baseline justify-between">
-        <span className="text-sm font-semibold text-[#0F3B59]">Total</span>
+        <span className="text-sm font-semibold text-[#0F3B59]">{t.common.total}</span>
         <span className="text-xl font-semibold text-[#0F3B59]">
           {getAmount(order.total)}
         </span>

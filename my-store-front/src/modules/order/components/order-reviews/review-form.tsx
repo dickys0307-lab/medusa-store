@@ -4,6 +4,7 @@ import { clx } from "@medusajs/ui"
 import { useState } from "react"
 
 import { submitOrderReview } from "@lib/data/reviews"
+import { format, useTranslations } from "@lib/context/locale-context"
 import {
   MAX_COMMENT_LENGTH,
   MAX_TITLE_LENGTH,
@@ -55,6 +56,7 @@ const VerifiedIcon = () => (
 )
 
 const ReviewForm = ({ orderId, item, onClose, onSubmitted }: ReviewFormProps) => {
+  const t = useTranslations()
   const existing = item.review
   const [rating, setRating] = useState<number>(existing?.rating ?? 0)
   const [title, setTitle] = useState<string>(existing?.title ?? "")
@@ -66,14 +68,14 @@ const ReviewForm = ({ orderId, item, onClose, onSubmitted }: ReviewFormProps) =>
 
   const validate = (): string | null => {
     if (rating < 1) {
-      return "Pilih rating bintang terlebih dahulu."
+      return t.order.chooseRatingFirst
     }
     const trimmed = comment.trim()
     if (trimmed.length < MIN_COMMENT_LENGTH) {
-      return `Ulasan minimal ${MIN_COMMENT_LENGTH} karakter.`
+      return format(t.order.commentMin, { count: MIN_COMMENT_LENGTH })
     }
     if (trimmed.length > MAX_COMMENT_LENGTH) {
-      return `Ulasan maksimal ${MAX_COMMENT_LENGTH} karakter.`
+      return format(t.order.commentMax, { count: MAX_COMMENT_LENGTH })
     }
     return null
   }
@@ -110,15 +112,15 @@ const ReviewForm = ({ orderId, item, onClose, onSubmitted }: ReviewFormProps) =>
       className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-[#0F3B59]/45 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label="Formulir ulasan produk"
+      aria-label={t.order.reviewFormAria}
       data-testid="review-form-overlay"
     >
       <div className="my-4 w-full max-w-xl rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_40px_90px_-40px_rgba(15,59,89,0.6)]">
         <div className="flex items-start justify-between gap-4 border-b border-[#E2E8F0] px-6 py-5">
           <div className="min-w-0">
-            <span className="brand-eyebrow">Ulasan Produk</span>
+            <span className="brand-eyebrow">{t.order.productReviews}</span>
             <h2 className="mt-1 truncate text-lg font-semibold text-[#0F3B59]">
-              {isEdit ? "Edit Ulasan" : "Tulis Ulasan"}
+              {isEdit ? t.order.editReview : t.order.writeReviewCta}
             </h2>
             <p className="mt-1 truncate text-xs text-[#5B7080]">
               {item.title}
@@ -129,7 +131,7 @@ const ReviewForm = ({ orderId, item, onClose, onSubmitted }: ReviewFormProps) =>
             type="button"
             onClick={onClose}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E2E8F0] text-[#5B7080] transition-colors hover:border-[#0F3B59] hover:text-[#0F3B59]"
-            aria-label="Tutup"
+            aria-label={t.common.close}
             data-testid="review-form-close"
           >
             <CloseIcon />
@@ -139,12 +141,12 @@ const ReviewForm = ({ orderId, item, onClose, onSubmitted }: ReviewFormProps) =>
         <div className="flex max-h-[68vh] flex-col gap-6 overflow-y-auto px-6 py-6">
           <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#DCFCE7] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#166534]">
             <VerifiedIcon />
-            Pembelian Terverifikasi
+            {t.order.verifiedPurchase}
           </span>
 
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5B7080]">
-              1. Rating Bintang
+              {t.order.reviewStepRating}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <StarRatingInput
@@ -165,14 +167,15 @@ const ReviewForm = ({ orderId, item, onClose, onSubmitted }: ReviewFormProps) =>
 
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5B7080]">
-              2. Ringkasan <span className="normal-case text-[#94A3B8]">(opsional)</span>
+              {t.order.reviewStepSummary}{" "}
+              <span className="normal-case text-[#94A3B8]">({t.common.optional})</span>
             </p>
             <input
               type="text"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               maxLength={MAX_TITLE_LENGTH}
-              placeholder="Ringkas pengalamanmu, mis. “Kualitas bagus”"
+              placeholder={t.order.summaryPlaceholder}
               className="mt-3 w-full rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm text-[#0F3B59] transition-colors placeholder:text-[#94A3B8] focus:border-[#0F3B59] focus:outline-none focus:ring-1 focus:ring-[#0F3B59]"
               data-testid="review-form-title"
             />
@@ -180,14 +183,14 @@ const ReviewForm = ({ orderId, item, onClose, onSubmitted }: ReviewFormProps) =>
 
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5B7080]">
-              3. Ulasan
+              {t.order.reviewStepBody}
             </p>
             <textarea
               value={comment}
               onChange={(event) => setComment(event.target.value)}
               maxLength={MAX_COMMENT_LENGTH}
               rows={5}
-              placeholder="Ceritakan kualitas produk, kesesuaian ukuran, dan kepuasanmu…"
+              placeholder={t.order.reviewPlaceholder}
               className="mt-3 w-full rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm leading-6 text-[#0F3B59] transition-colors placeholder:text-[#94A3B8] focus:border-[#0F3B59] focus:outline-none focus:ring-1 focus:ring-[#0F3B59]"
               data-testid="review-form-comment"
             />
@@ -213,7 +216,7 @@ const ReviewForm = ({ orderId, item, onClose, onSubmitted }: ReviewFormProps) =>
             className="min-h-[44px] rounded-full border border-[#E2E8F0] bg-white px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5B7080] transition-colors hover:border-[#0F3B59] hover:text-[#0F3B59]"
             data-testid="review-form-cancel"
           >
-            Batal
+            {t.common.cancel}
           </button>
           <button
             type="button"
@@ -225,7 +228,7 @@ const ReviewForm = ({ orderId, item, onClose, onSubmitted }: ReviewFormProps) =>
             )}
             data-testid="review-form-submit"
           >
-            {submitting ? "Mengirim…" : isEdit ? "Perbarui Ulasan" : "Kirim Ulasan"}
+            {submitting ? t.order.submitting : isEdit ? t.order.updateReview : t.order.submitReview}
           </button>
         </div>
       </div>

@@ -1,4 +1,12 @@
-import { BRAND_GOLD, BRAND_NAVY, BRAND_SLATE, BRAND_WARM_GRAY } from "@lib/brand"
+import {
+  BRAND_GOLD,
+  BRAND_NAVY,
+  BRAND_SLATE,
+  BRAND_WARM_GRAY,
+  SUPPORT_PHONE_DISPLAY,
+  SUPPORT_WHATSAPP_URL,
+} from "@lib/brand"
+import { getServerTranslations } from "@lib/i18n/server"
 
 const ICON_SHIPPING = (
   <g
@@ -52,38 +60,49 @@ const ICON_SUPPORT = (
   </g>
 )
 
-const SERVICES = [
-  {
-    title: "Pengiriman Seluruh Indonesia",
-    description:
-      "Dikirim melalui J&T, JNE, atau Sicepat ke seluruh nusantara dengan pelacakan pesanan.",
-    icon: ICON_SHIPPING,
-  },
-  {
-    title: "Pembayaran Aman",
-    description:
-      "Transaksi diproses dengan aman melalui Midtrans & Xendit — QRIS, VA, dan e-wallet.",
-    icon: ICON_PAYMENT,
-  },
-  {
-    title: "Garansi Produk Original",
-    description:
-      "Setiap produk dikurasi dan dijamin asli, dikemas rapi sebelum dikirim ke tangan Anda.",
-    icon: ICON_ORIGINAL,
-  },
-  {
-    title: "Layanan Pelanggan Responsif",
-    description:
-      "Tim kami siap membantu pertanyaan seputar pesanan pada hari kerja.",
-    icon: ICON_SUPPORT,
-  },
-]
-
 /**
  * Section 5 — compact service & trust strip shown just above the footer.
  * These are factual store policies, not fabricated statistics.
  */
-export default function ServiceTrustStrip() {
+export default async function ServiceTrustStrip() {
+  const { t } = await getServerTranslations()
+
+  const SERVICES = [
+    {
+      title: t.home.serviceLocalTitle,
+      description: t.home.serviceLocalCopy,
+      icon: ICON_SHIPPING,
+    },
+    {
+      title: t.home.servicePaymentTitle,
+      description: t.home.servicePaymentCopy,
+      icon: ICON_PAYMENT,
+    },
+    {
+      title: t.home.serviceOriginalTitle,
+      description: t.home.serviceOriginalCopy,
+      icon: ICON_ORIGINAL,
+    },
+    {
+      title: t.home.serviceSupportTitle,
+      description: (
+        <>
+          {t.home.serviceSupportPrefix}
+          <a
+            href={SUPPORT_WHATSAPP_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-[#0F3B59] underline decoration-[#DBA12C] decoration-2 underline-offset-4 transition-colors hover:text-[#8A6414]"
+          >
+            {SUPPORT_PHONE_DISPLAY}
+          </a>
+          {t.home.serviceSupportSuffix}
+        </>
+      ),
+      icon: ICON_SUPPORT,
+    },
+  ]
+
   return (
     <section
       className="w-full border-y bg-white"
@@ -96,11 +115,11 @@ export default function ServiceTrustStrip() {
             style={{ color: BRAND_NAVY }}
           >
             <span className="h-px w-8" style={{ backgroundColor: BRAND_GOLD }} />
-            Service &amp; trust
+            {t.home.serviceBadge}
             <span className="h-px w-8" style={{ backgroundColor: BRAND_GOLD }} />
           </span>
           <h2 className="mt-3 text-3xl font-semibold tracking-tight text-black small:text-4xl">
-            Shop with confidence
+            {t.home.serviceTitle}
           </h2>
         </div>
 

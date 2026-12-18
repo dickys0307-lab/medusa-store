@@ -8,7 +8,7 @@ import {
   buildPromoCode,
   normalizeVoucherTemplates,
 } from "./helpers"
-import { createVoucherPromotion } from "./promotions"
+import { createVoucherPromotion, retrievePromotion } from "./promotions"
 
 type Logger = {
   info: (message: string) => void
@@ -104,22 +104,40 @@ export const activateMembership = async (
   if (issued.length === 0) {
     for (let index = 0; index < templates.length; index++) {
       const template = templates[index]
-      const code = buildPromoCode(
-        template.discount_type,
-        template.discount_value,
-        `${membership.id}:${index}`
-      )
 
-      const promotionId = await createVoucherPromotion(
-        container,
-        {
-          code,
-          title: template.title,
-          discountType: template.discount_type,
-          discountValue: template.discount_value,
-        },
-        logger
-      )
+      let promotionId: string | null = null
+      let code = ""
+
+      // A template picked from the Promotions dashboard reuses that promotion
+      // (keeping its code, target and rules); only templates without a source
+      // fall back to minting a fresh promotion with a generated code.
+      if (template.promotion_id) {
+        const linked = await retrievePromotion(container, template.promotion_id)
+        if (linked?.code) {
+          promotionId = linked.id
+          code = linked.code
+        }
+      }
+
+      if (!promotionId) {
+        code = buildPromoCode(
+          template.discount_type,
+          template.discount_value,
+          `${membership.id}:${index}`
+        )
+
+        promotionId = await createVoucherPromotion(
+          container,
+          {
+            code,
+            title: template.title,
+            discountType: template.discount_type,
+            discountValue: template.discount_value,
+            target: "member",
+          },
+          logger
+        )
+      }
 
       await service.createCustomerVouchers([
         {

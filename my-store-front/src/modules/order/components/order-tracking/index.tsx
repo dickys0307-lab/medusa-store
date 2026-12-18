@@ -5,6 +5,8 @@ import { clx } from "@medusajs/ui"
 import { useEffect, useState } from "react"
 
 import { getOrderTracking } from "@lib/data/order-tracking"
+import { useTranslations } from "@lib/context/locale-context"
+import type { Messages } from "@lib/i18n"
 import {
   formatTrackingDate,
   getCourierLabel,
@@ -93,23 +95,25 @@ const PanelSkeleton = () => (
 
 const emptyStateMessage = (
   status: ReturnType<typeof getCustomerOrderStatus>,
-  fallback: string | null
+  fallback: string | null,
+  t: Messages
 ): string => {
   switch (status) {
     case "to_pay":
-      return "Resi akan tampil di sini setelah pembayaran selesai dan pesanan dikirim."
+      return t.order.trackingEmptyToPay
     case "processing":
-      return "Pesananmu sedang kami siapkan. Nomor resi akan muncul begitu paket diserahkan ke kurir."
+      return t.order.trackingEmptyProcessing
     case "canceled":
-      return "Pesanan ini dibatalkan sehingga tidak memiliki nomor resi."
+      return t.order.trackingEmptyCanceled
     case "refunded":
-      return "Pesanan ini dikembalikan sehingga tidak memiliki nomor resi."
+      return t.order.trackingEmptyRefunded
     default:
-      return fallback ?? "Nomor resi belum tersedia untuk pesanan ini."
+      return fallback ?? t.order.trackingEmptyFallback
   }
 }
 
 const OrderTracking = ({ order }: OrderTrackingProps) => {
+  const t = useTranslations()
   const [tracking, setTracking] = useState<OrderTrackingResult | null>(null)
   const [loading, setLoading] = useState(true)
   const [copied, setCopied] = useState(false)
@@ -162,9 +166,9 @@ const OrderTracking = ({ order }: OrderTrackingProps) => {
 
   return (
     <section className="brand-card" data-testid="order-tracking-section">
-      <span className="brand-eyebrow">Pengiriman</span>
+      <span className="brand-eyebrow">{t.order.shippingEyebrow}</span>
       <h2 className="mt-1 text-xl font-semibold text-[#0F3B59]">
-        Lacak pesanan
+        {t.order.trackOrder}
       </h2>
 
       <div className="mt-5">
@@ -180,10 +184,10 @@ const OrderTracking = ({ order }: OrderTrackingProps) => {
             </span>
             <div>
               <p className="text-sm font-semibold text-[#0F3B59]">
-                Belum ada nomor resi
+                {t.order.noTrackingTitle}
               </p>
               <p className="mt-1 text-sm leading-6 text-[#5B7080]">
-                {emptyStateMessage(status, tracking?.message ?? null)}
+                {emptyStateMessage(status, tracking?.message ?? null, t)}
               </p>
             </div>
           </div>
@@ -193,7 +197,7 @@ const OrderTracking = ({ order }: OrderTrackingProps) => {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#5B7080]">
-                  Kurir / Layanan
+                  {t.order.courierService}
                 </span>
                 <p
                   className="text-sm font-semibold text-[#0F3B59]"
@@ -220,7 +224,7 @@ const OrderTracking = ({ order }: OrderTrackingProps) => {
                   )}
                   aria-hidden
                 />
-                {tracking?.delivered ? "Terkirim" : "Dikirim"}
+                {tracking?.delivered ? t.order.delivered : t.order.shipped}
               </span>
             </div>
 
@@ -231,7 +235,7 @@ const OrderTracking = ({ order }: OrderTrackingProps) => {
             >
               <div className="min-w-0">
                 <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#5B7080]">
-                  Nomor Resi
+                  {t.order.trackingNumber}
                 </span>
                 <p className="truncate font-mono text-sm font-semibold tracking-wide text-[#0F3B59]">
                   {tracking?.tracking_number}
@@ -246,7 +250,7 @@ const OrderTracking = ({ order }: OrderTrackingProps) => {
                   data-testid="copy-tracking-button"
                 >
                   <CopyIcon copied={copied} />
-                  {copied ? "Tersalin" : "Salin Resi"}
+                  {copied ? t.order.copied : t.order.copyTracking}
                 </button>
 
                 {tracking?.tracking_url && (
@@ -258,7 +262,7 @@ const OrderTracking = ({ order }: OrderTrackingProps) => {
                     data-testid="external-tracking-link"
                   >
                     <ExternalIcon />
-                    Lacak di Web Kurir
+                    {t.order.trackOnCourier}
                   </a>
                 )}
               </div>
@@ -268,7 +272,7 @@ const OrderTracking = ({ order }: OrderTrackingProps) => {
             {timeline.length > 0 ? (
               <div>
                 <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#5B7080]">
-                  Riwayat Pelacakan
+                  {t.order.trackingHistory}
                 </span>
                 <ol className="mt-3 flex flex-col" data-testid="tracking-timeline">
                   {timeline.map((manifest, index) => {
@@ -302,7 +306,7 @@ const OrderTracking = ({ order }: OrderTrackingProps) => {
                                 : "text-[#334155]"
                             )}
                           >
-                            {manifest.description || "Perjalanan paket"}
+                            {manifest.description || t.order.packageJourney}
                           </p>
                           {manifest.location && (
                             <p className="text-xs text-[#5B7080]">
@@ -323,8 +327,7 @@ const OrderTracking = ({ order }: OrderTrackingProps) => {
             ) : (
               <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
                 <p className="text-sm leading-6 text-[#5B7080]">
-                  {tracking?.message ??
-                    "Riwayat pelacakan belum tersedia. Status terbaru mungkin belum diindeks oleh kurir — coba lagi beberapa saat atau lacak lewat web kurir."}
+                  {tracking?.message ?? t.order.trackingUnavailable}
                 </p>
               </div>
             )}

@@ -11,6 +11,7 @@ import {
 } from "react"
 
 import ChevronDown from "@modules/common/icons/chevron-down"
+import { useTranslations } from "@lib/context/locale-context"
 
 type NativeSelectProps = {
   placeholder?: string
@@ -19,7 +20,8 @@ type NativeSelectProps = {
 } & Omit<SelectHTMLAttributes<HTMLSelectElement>, "size">
 
 const CartItemSelect = forwardRef<HTMLSelectElement, NativeSelectProps>(
-  ({ placeholder = "Select...", className, children, ...props }, ref) => {
+  ({ placeholder, className, children, ...props }, ref) => {
+    const t = useTranslations()
     const innerRef = useRef<HTMLSelectElement>(null)
     const [isPlaceholder, setIsPlaceholder] = useState(false)
 
@@ -55,7 +57,7 @@ const CartItemSelect = forwardRef<HTMLSelectElement, NativeSelectProps>(
             className="h-16 w-16 appearance-none items-center justify-center border-none bg-transparent px-4 text-[#0F3B59] outline-none transition-colors duration-150 focus:border-[#0F3B59]"
           >
             <option disabled value="">
-              {placeholder}
+              {placeholder ?? t.cart.selectPlaceholder}
             </option>
             {children}
           </select>

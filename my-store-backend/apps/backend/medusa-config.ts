@@ -52,6 +52,24 @@ const xenditOptions = {
   failureUrl: readEnv('XENDIT_FAILURE_URL'),
 }
 
+const parseCorsOrigins = (value: string | undefined): string[] =>
+  (value ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+
+// Google SSO starts on the browser from the storefront origin, but Medusa
+// applies `authCors` (not `storeCors`) to every `/auth/*` route. Keep the
+// storefront origin in authCors so the Google login/callback requests are not
+// rejected by the browser before the configured provider is ever reached.
+const authCors = Array.from(
+  new Set([
+    ...parseCorsOrigins(process.env.AUTH_CORS),
+    ...parseCorsOrigins(process.env.STORE_CORS),
+    ...parseCorsOrigins(process.env.STORE_URL),
+  ])
+).join(',')
+
 const googleAuthOptions = {
   clientId: readEnv('GOOGLE_CLIENT_ID'),
   clientSecret: readEnv('GOOGLE_CLIENT_SECRET'),
@@ -93,7 +111,7 @@ module.exports = defineConfig({
     http: {
       storeCors: process.env.STORE_CORS!,
       adminCors: process.env.ADMIN_CORS!,
-      authCors: process.env.AUTH_CORS!,
+      authCors,
       jwtSecret: process.env.JWT_SECRET,
       cookieSecret: process.env.COOKIE_SECRET,
     }

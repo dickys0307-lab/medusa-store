@@ -1,3 +1,5 @@
+"use client"
+
 import React from "react"
 
 import {
@@ -7,12 +9,7 @@ import {
   BRAND_WARM_GRAY,
   STOREFRONT_NAME,
 } from "@lib/brand"
-
-const HIGHLIGHTS = [
-  "Track every order in one place",
-  "Faster checkout with saved details",
-  "Early access to new arrivals",
-]
+import { useTranslations } from "@lib/context/locale-context"
 
 /**
  * Split-screen shell shared by the login and sign up pages.
@@ -29,6 +26,12 @@ export function AuthShell({
   subtitle?: string
   children: React.ReactNode
 }) {
+  const t = useTranslations()
+  const HIGHLIGHTS = [
+    t.auth.highlightTrackOrders,
+    t.auth.highlightFasterCheckout,
+    t.auth.highlightEarlyAccess,
+  ]
   return (
     <div className="bg-white">
       <div className="content-container pb-8 pt-4 small:pb-14 small:pt-8">
@@ -67,8 +70,7 @@ export function AuthShell({
                 {STOREFRONT_NAME}
               </h2>
               <p className="max-w-xs text-base-regular" style={{ color: BRAND_SLATE }}>
-                A curated storefront of clean, long-lasting essentials —
-                thoughtfully made and built to stay with you.
+                {t.auth.brandPanelParagraph}
               </p>
             </div>
 

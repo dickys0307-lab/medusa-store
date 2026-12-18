@@ -2,18 +2,23 @@ import { Metadata } from "next"
 
 import { AuthShell } from "@modules/auth/components/auth-ui"
 import SignupForm from "@modules/auth/components/signup-form"
+import { getServerTranslations } from "@lib/i18n/server"
 
-export const metadata: Metadata = {
-  title: "Sign Up",
-  description: "Create your account.",
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslations()
+  return {
+    title: t.account.metaSignupTitle,
+    description: t.account.metaSignupDescription,
+  }
 }
 
-export default function SignupPage() {
+export default async function SignupPage() {
+  const { t } = await getServerTranslations()
   return (
     <AuthShell
-      eyebrow="Join us"
-      title="Create account"
-      subtitle="Set up your profile in a few seconds and keep everything in one place."
+      eyebrow={t.account.joinUs}
+      title={t.auth.signupTitle}
+      subtitle={t.auth.signupPageSubtitle}
     >
       <SignupForm />
     </AuthShell>

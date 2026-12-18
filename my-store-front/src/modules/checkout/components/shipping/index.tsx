@@ -7,6 +7,8 @@ import {
   RajaOngkirQuote,
 } from "@lib/data/rajaongkir"
 import { BRAND_ACTION_BUTTON } from "@lib/brand"
+import { format } from "@lib/i18n"
+import { useTranslations } from "@lib/context/locale-context"
 import { convertToLocale } from "@lib/util/money"
 import { Loader } from "@medusajs/icons"
 import { HttpTypes } from "@medusajs/types"
@@ -56,6 +58,7 @@ const Shipping: React.FC<ShippingProps> = ({
   cart,
   availableShippingMethods,
 }) => {
+  const t = useTranslations()
   const [quotes, setQuotes] = useState<RajaOngkirQuote[]>([])
   const [meta, setMeta] = useState<{
     origin: string
@@ -169,10 +172,14 @@ const Shipping: React.FC<ShippingProps> = ({
         if (!nextQuotes.length) {
           setError(
             errorMessages.join(" · ") ||
-              "Tidak ada layanan pengiriman yang tersedia untuk alamat ini."
+              t.checkout.noDeliveryService
           )
         } else if (errorMessages.length) {
-          setError(`Sebagian kurir gagal dihubungi. ${errorMessages.join(" · ")}`)
+          setError(
+            format(t.checkout.someCouriersFailed, {
+              errors: errorMessages.join(" · "),
+            })
+          )
         }
       })
       .catch((err: Error) => {
@@ -213,7 +220,7 @@ const Shipping: React.FC<ShippingProps> = ({
 
   const handleSubmit = () => {
     if (!hasShippingMethod || !selectedKey) {
-      setError("Pilih metode pengiriman terlebih dahulu.")
+      setError(t.checkout.selectDeliveryMethodError)
       return
     }
 
@@ -245,7 +252,7 @@ const Shipping: React.FC<ShippingProps> = ({
     } catch (err) {
       setSelectedKey(previousKey)
       setHasShippingMethod((cart.shipping_methods?.length ?? 0) > 0)
-      setError(err instanceof Error ? err.message : "Gagal menyimpan metode pengiriman.")
+      setError(err instanceof Error ? err.message : t.checkout.saveShippingError)
     } finally {
       setIsLoading(false)
     }
@@ -267,7 +274,7 @@ const Shipping: React.FC<ShippingProps> = ({
             </span>
             <div>
               <Text className="mb-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#5B7080]">
-                Delivery method
+                {t.checkout.deliveryMethod}
               </Text>
               <Text className="text-sm font-medium text-[#0F3B59]">
                 {[selectedLabel, selectedService].filter(Boolean).join(" - ") ||
@@ -284,7 +291,7 @@ const Shipping: React.FC<ShippingProps> = ({
         </div>
       ) : (
         <Text className="text-sm text-[#5B7080]">
-          Select a delivery method to continue.
+          {t.checkout.selectDeliveryFirst}
         </Text>
       )}
     </div>
@@ -295,7 +302,7 @@ const Shipping: React.FC<ShippingProps> = ({
   return (
     <CheckoutStep
       step={2}
-      title="Delivery"
+      title={t.checkout.delivery}
       isOpen={isOpen}
       isCompleted={(cart.shipping_methods?.length ?? 0) > 0}
       onEdit={
@@ -309,21 +316,20 @@ const Shipping: React.FC<ShippingProps> = ({
       <div className="mb-4 flex flex-col">
         <span className="flex items-center gap-2 text-sm font-semibold text-[#0F3B59]">
           <span className="h-1.5 w-1.5 rounded-full bg-[#DBA12C]" />
-          Shipping method
+          {t.checkout.shippingMethod}
         </span>
         <span className="mt-1 text-sm text-[#5B7080]">
-          Tarif dihitung langsung dari RajaOngkir sesuai alamat dan berat pesanan.
+          {t.checkout.shippingRateNote}
         </span>
       </div>
 
       {!city && !postalCode ? (
         <div className="rounded-xl border border-dashed border-[#DBA12C] bg-[#FDF8EC] px-4 py-5 text-sm text-[#7A5B12]">
-          Lengkapi alamat pengiriman terlebih dahulu untuk melihat tarif.
+          {t.checkout.completeAddressFirst}
         </div>
       ) : !shippingOption ? (
         <div className="rounded-xl border border-dashed border-[#DBA12C] bg-[#FDF8EC] px-4 py-5 text-sm text-[#7A5B12]">
-          Opsi pengiriman RajaOngkir belum tersedia. Jalankan seed shipping option
-          pada backend.
+          {t.checkout.shippingOptionMissing}
         </div>
       ) : null}
 
@@ -332,15 +338,15 @@ const Shipping: React.FC<ShippingProps> = ({
           {isLoadingQuotes ? (
             <div className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] px-4 py-5 text-sm text-[#5B7080]">
               <Loader />
-              Mencari tarif pengiriman...
+              {t.checkout.lookingUpRates}
             </div>
           ) : null}
 
           {showEmptyState && (city || postalCode) && shippingOption ? (
             <div className="rounded-xl border border-dashed border-[#DBA12C] bg-[#FDF8EC] px-4 py-5 text-sm text-[#7A5B12]">
               {error
-                ? `Tarif ongkir belum dapat dimuat: ${error}`
-                : "Belum ada tarif untuk alamat ini. Periksa kembali kota, provinsi, atau kode pos Anda."}
+                ? format(t.checkout.ratesErrorPrefix, { error })
+                : t.checkout.noRatesAvailable}
             </div>
           ) : null}
 
@@ -384,7 +390,7 @@ const Shipping: React.FC<ShippingProps> = ({
                     </div>
                     <span className="pl-7 text-xs text-[#5B7080]">
                       {quote.serviceDescription}
-                      {quote.etd ? ` · Estimasi ${quote.etd}` : ""}
+                      {quote.etd ? ` · ${format(t.checkout.estimated, { etd: quote.etd })}` : ""}
                     </span>
                   </div>
                   <span className="font-semibold text-[#0F3B59]">
@@ -408,8 +414,12 @@ const Shipping: React.FC<ShippingProps> = ({
         <div className="flex flex-col gap-3 small:flex-row small:items-center small:justify-between">
           <p className="text-xs text-[#5B7080]">
             {meta
-              ? `Origin ${meta.origin} → destination ${meta.destination} · berat ${meta.weight} gram.`
-              : "Delivery cost is calculated for your selected address."}
+              ? format(t.checkout.originDestWeight, {
+                  origin: meta.origin,
+                  destination: meta.destination,
+                  weight: meta.weight,
+                })
+              : t.checkout.deliveryCostNote}
           </p>
           <Button
             size="large"
@@ -419,7 +429,7 @@ const Shipping: React.FC<ShippingProps> = ({
             disabled={!hasShippingMethod || !selectedKey || isLoading}
             data-testid="submit-delivery-option-button"
           >
-            Continue to payment
+            {t.checkout.continueToPayment}
             <span aria-hidden className="ml-2">
               &#8594;
             </span>

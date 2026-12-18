@@ -5,7 +5,9 @@ import { useIntersection } from "@lib/hooks/use-in-view"
 import { HttpTypes } from "@medusajs/types"
 import { toast } from "@medusajs/ui"
 import { BRAND_GOLD, BRAND_NAVY, BRAND_SLATE } from "@lib/brand"
+import { useTranslations } from "@lib/context/locale-context"
 import OptionSelect from "@modules/products/components/product-actions/option-select"
+import FavoriteButton from "@modules/common/components/favorite-button"
 import { isEqual } from "lodash"
 import { useParams, usePathname, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -35,6 +37,7 @@ export default function ProductActions({
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
+  const t = useTranslations()
 
   const [options, setOptions] = useState<Record<string, string | undefined>>({})
   const [isAdding, setIsAdding] = useState(false)
@@ -137,15 +140,15 @@ export default function ProductActions({
       // Show the success state right away, then refresh the header badge in
       // the background so the interaction never feels blocked.
       setAdded(true)
-      toast.success("Added to cart")
+      toast.success(t.product.added)
       router.refresh()
       setTimeout(() => setAdded(false), 1600)
     } catch {
-      toast.error("Could not add to cart")
+      toast.error(t.product.addError)
     } finally {
       setIsAdding(false)
     }
-  }, [selectedVariant?.id, isAdding, countryCode, router])
+  }, [selectedVariant?.id, isAdding, countryCode, router, t])
 
   const hasMultipleVariants = (product.variants?.length ?? 0) > 1
   const canAdd =
@@ -157,13 +160,13 @@ export default function ProductActions({
 
   const actionLabel = !selectedVariant
     ? hasMultipleVariants
-      ? "Select options"
-      : "Unavailable"
+      ? t.product.selectOptions
+      : t.product.unavailable
     : !inStock || !isValidVariant
-    ? "Out of stock"
+    ? t.product.outOfStock
     : added
-    ? "Added to cart"
-    : "Add to cart"
+    ? t.product.added
+    : t.product.addToCart
 
   return (
     <>
@@ -201,9 +204,9 @@ export default function ProductActions({
             >
               {selectedVariant
                 ? inStock
-                  ? "In stock — ready to ship"
-                  : "Currently out of stock"
-                : "Choose your options"}
+                  ? t.product.inStockReady
+                  : t.product.currentlyOutOfStock
+                : t.product.chooseYourOptions}
             </span>
           </div>
         </div>
@@ -231,13 +234,19 @@ export default function ProductActions({
           {actionLabel}
         </button>
 
+        <FavoriteButton
+          productId={product.id}
+          variant="pill"
+          size={16}
+        />
+
         <div
           className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[9px] font-medium uppercase tracking-[0.14em]"
           style={{ color: BRAND_SLATE }}
         >
-          <span>Nationwide shipping</span>
+          <span>{t.product.nationwideShipping}</span>
           <span className="h-1 w-1 rounded-circle bg-[#DBA12C]" aria-hidden />
-          <span>Secure payment</span>
+          <span>{t.product.securePayment}</span>
         </div>
 
         <MobileActions

@@ -2,6 +2,7 @@
 
 import { completeGoogleLogin } from "@lib/data/customer"
 import { sdk } from "@lib/config"
+import { useTranslations } from "@lib/context/locale-context"
 import { useParams } from "next/navigation"
 import { useState } from "react"
 
@@ -25,11 +26,8 @@ const readReturnTo = (countryCode: string) => {
   return `/${countryCode}/account`
 }
 
-export function GoogleButton({
-  label = "Continue with Google",
-}: {
-  label?: string
-}) {
+export function GoogleButton({ label }: { label?: string }) {
+  const t = useTranslations()
   const { countryCode } = useParams() as { countryCode?: string }
   const [isPending, setIsPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -69,11 +67,9 @@ export function GoogleButton({
         return
       }
 
-      setError("Google SSO is not available right now. Please try again.")
+      setError(t.auth.googleUnavailable)
     } catch {
-      setError(
-        "Google SSO is not configured or unavailable. Please check the store configuration and try again."
-      )
+      setError(t.auth.googleNotConfigured)
     } finally {
       setIsPending(false)
     }
@@ -112,7 +108,7 @@ export function GoogleButton({
             d="M24 48c6.3 0 11.7-2.1 15.6-5.7l-7.6-5.9c-2.1 1.4-4.8 2.2-8 2.2-6.4 0-11.7-3.9-13.6-9.4l-7.8 6.1C6.5 42.6 14.6 48 24 48Z"
           />
         </svg>
-        <span>{isPending ? "Connecting..." : label}</span>
+        <span>{isPending ? t.auth.connecting : label ?? t.auth.continueGoogle}</span>
       </button>
       {error && (
         <p className="text-small-regular text-rose-500" role="alert">

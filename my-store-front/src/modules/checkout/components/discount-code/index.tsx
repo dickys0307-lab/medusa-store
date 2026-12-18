@@ -6,6 +6,7 @@ import React from "react"
 import { BRAND_SECONDARY_BUTTON } from "@lib/brand"
 import { applyPromotions } from "@lib/data/cart"
 import { convertToLocale } from "@lib/util/money"
+import { useTranslations } from "@lib/context/locale-context"
 import { HttpTypes } from "@medusajs/types"
 import Trash from "@modules/common/icons/trash"
 import ErrorMessage from "../error-message"
@@ -18,6 +19,7 @@ type DiscountCodeProps = {
 }
 
 const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
+  const t = useTranslations()
   const [isOpen, setIsOpen] = React.useState(false)
   const [errorMessage, setErrorMessage] = React.useState("")
 
@@ -68,7 +70,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
               data-testid="add-discount-button"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-[#DBA12C]" />
-              {isOpen ? "Hide promotion code" : "Add promotion code"}
+              {isOpen ? t.checkout.hidePromo : t.checkout.addPromo}
             </button>
           </Label>
 
@@ -80,7 +82,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
                   id="promotion-input"
                   name="code"
                   type="text"
-                  placeholder="Promotion code"
+                  placeholder={t.checkout.promoPlaceholder}
                   autoFocus={false}
                   data-testid="discount-input"
                 />
@@ -89,7 +91,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
                   className={`!h-10 !rounded-full !px-5 !text-[10px] !font-semibold !uppercase !tracking-[0.12em] ${BRAND_SECONDARY_BUTTON}`}
                   data-testid="discount-apply-button"
                 >
-                  Apply
+                  {t.checkout.applyCode}
                 </SubmitButton>
               </div>
 
@@ -105,7 +107,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
           <div className="flex w-full items-center">
             <div className="flex w-full flex-col">
               <Heading className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#5B7080]">
-                Promotion(s) applied
+                {t.checkout.appliedPromos}
               </Heading>
 
               {promotions.map((promotion) => {
@@ -156,7 +158,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
                       >
                         <Trash size={14} />
                         <span className="sr-only">
-                          Remove discount code from order
+                          {t.checkout.removeDiscountAria}
                         </span>
                       </button>
                     )}

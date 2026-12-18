@@ -7,6 +7,7 @@ import {
   normalizePhoneNumber,
   readAddressField,
 } from "@lib/util/address-metadata"
+import { REFUND_ACCOUNT_METADATA_KEYS } from "@lib/util/refund-account"
 import { HttpTypes } from "@medusajs/types"
 import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
@@ -16,6 +17,7 @@ import {
   getCacheTag,
   getCartId,
   getPendingSignup,
+  normalizeAuthToken,
   removeAuthToken,
   removeCartId,
   removePendingSignup,
@@ -114,7 +116,7 @@ export const retrieveCustomer =
         method: "GET",
         query: {
           fields:
-            "id,email,first_name,last_name,phone,company,created_at,updated_at,*addresses,+addresses.metadata",
+            "id,email,first_name,last_name,phone,company,metadata,created_at,updated_at,*addresses,+addresses.metadata",
         },
         headers,
         next,
@@ -138,6 +140,70 @@ export const updateCustomer = async (body: HttpTypes.StoreUpdateCustomer) => {
   revalidateTag(cacheTag)
 
   return updateRes
+}
+
+type SaveRefundAccountResult = {
+  success: boolean
+  error: string | null
+}
+
+/**
+ * Persists the customer's refund destination bank account under
+ * `customer.metadata`. The keys mirror the backend dispute helper / admin
+ * "Catat Refund" form so the admin auto-fill never drifts. Existing metadata
+ * is preserved by merging onto the current values.
+ */
+export const saveRefundAccount = async (
+  _currentState: Record<string, unknown>,
+  formData: FormData
+): Promise<SaveRefundAccountResult> => {
+  const headers = {
+    ...(await getAuthHeaders()),
+  }
+
+  if (!("authorization" in headers)) {
+    return { success: false, error: "Sesi tidak ditemukan. Silakan masuk ulang." }
+  }
+
+  const bankName = ((formData.get("refund_bank_name") as string) || "").trim()
+  const accountNumber = (
+    (formData.get("refund_account_number") as string) || ""
+  ).trim()
+  const accountHolder = (
+    (formData.get("refund_account_holder") as string) || ""
+  ).trim()
+
+  try {
+    // Read the current metadata first so unrelated keys are not wiped when the
+    // admin-created metadata is written back.
+    let existingMetadata: Record<string, unknown> = {}
+    try {
+      const { customer } = await sdk.store.customer.retrieve({}, headers)
+      existingMetadata =
+        (customer?.metadata as Record<string, unknown> | null) ?? {}
+    } catch {
+      existingMetadata = {}
+    }
+
+    const metadata: Record<string, unknown> = {
+      ...existingMetadata,
+      [REFUND_ACCOUNT_METADATA_KEYS.bank_name]: bankName || null,
+      [REFUND_ACCOUNT_METADATA_KEYS.account_number]: accountNumber || null,
+      [REFUND_ACCOUNT_METADATA_KEYS.account_holder]: accountHolder || null,
+    }
+
+    await sdk.store.customer.update({ metadata }, {}, headers)
+
+    const cacheTag = await getCacheTag("customers")
+    revalidateTag(cacheTag)
+
+    return { success: true, error: null }
+  } catch (error: any) {
+    return {
+      success: false,
+      error: error?.message || "Gagal menyimpan data rekening.",
+    }
+  }
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -299,10 +365,9 @@ export async function completeVerifiedSignup(pending?: CompleteSignupInput) {
     let authToken: string | null = null
 
     try {
-      registrationToken = (await sdk.auth.register("customer", "emailpass", {
-        email,
-        password,
-      })) as string
+      registrationToken = normalizeAuthToken(
+        await sdk.auth.register("customer", "emailpass", { email, password })
+      )
       authToken = registrationToken
     } catch (registerError) {
       try {
@@ -412,13 +477,19 @@ export async function login(_currentState: unknown, formData: FormData) {
   const password = formData.get("password") as string
 
   try {
-    await sdk.auth
-      .login("customer", "emailpass", { email, password })
-      .then(async (token) => {
-        await setAuthToken(token as string)
-        const customerCacheTag = await getCacheTag("customers")
-        revalidateTag(customerCacheTag)
-      })
+    const result = await sdk.auth.login("customer", "emailpass", {
+      email,
+      password,
+    })
+    const token = normalizeAuthToken(result)
+
+    if (!token) {
+      throw new Error("Gagal memulai sesi login.")
+    }
+
+    await setAuthToken(token)
+    const customerCacheTag = await getCacheTag("customers")
+    revalidateTag(customerCacheTag)
   } catch (error: any) {
     return error.toString()
   }
@@ -447,11 +518,13 @@ export async function linkGoogleCustomer(token: string) {
 }
 
 export async function completeGoogleLogin(token: string) {
-  if (!token || typeof token !== "string") {
+  const normalized = normalizeAuthToken(token)
+
+  if (!normalized) {
     throw new Error("Invalid Google authentication token.")
   }
 
-  await setAuthToken(token)
+  await setAuthToken(normalized)
 
   const customerCacheTag = await getCacheTag("customers")
   revalidateTag(customerCacheTag)

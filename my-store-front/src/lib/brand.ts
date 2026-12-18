@@ -42,6 +42,14 @@ export const BRAND_CARD =
 export const BRAND_GOLD_BADGE =
   "inline-flex items-center gap-1 rounded-full bg-[#FDF3DE] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A6414]"
 
+/**
+ * Customer-service contact details — single source of truth for every help
+ * surface (footer, contact page, support cards). Change the number here only.
+ */
+export const SUPPORT_PHONE_DISPLAY = "085931222178"
+export const SUPPORT_WHATSAPP_URL = "https://wa.me/6285931222178"
+export const SUPPORT_PHONE_TEL = "tel:085931222178"
+
 export const palette = {
   navy: BRAND_NAVY,
   slate: BRAND_SLATE,

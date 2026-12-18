@@ -6,6 +6,8 @@ import Thumbnail from "@modules/products/components/thumbnail"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import OrderStatusBadge from "@modules/common/components/order-status-badge"
 import { convertToLocale } from "@lib/util/money"
+import { useTranslations } from "@lib/context/locale-context"
+import { format } from "@lib/i18n"
 import { HttpTypes } from "@medusajs/types"
 import {
   formatOrderDate,
@@ -37,6 +39,7 @@ const ArrowIcon = () => (
 )
 
 const OrderCard = ({ order }: OrderCardProps) => {
+  const t = useTranslations()
   const status = getCustomerOrderStatus(order)
   const detailHref = `/account/orders/details/${order.id}`
 
@@ -62,7 +65,7 @@ const OrderCard = ({ order }: OrderCardProps) => {
       <header className="flex items-start justify-between gap-4 border-b border-[#E2E8F0] px-5 py-4">
         <div className="min-w-0">
           <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#5B7080]">
-            Pesanan
+            {t.account.orderNumber}
           </span>
           <p className="text-lg font-semibold text-[#0F3B59]">
             #{""}
@@ -122,7 +125,7 @@ const OrderCard = ({ order }: OrderCardProps) => {
 
         {remainingItems > 0 && (
           <p className="py-3 text-xs font-medium text-[#5B7080]">
-            +{remainingItems} produk lainnya
+            {format(t.account.moreProducts, { count: remainingItems })}
           </p>
         )}
       </div>
@@ -131,7 +134,12 @@ const OrderCard = ({ order }: OrderCardProps) => {
       <footer className="flex flex-col gap-4 border-t border-[#E2E8F0] bg-[#FCFDFE] px-5 py-4 small:flex-row small:items-center small:justify-between">
         <div className="flex flex-col">
           <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#5B7080]">
-            Total · {itemCount} {itemCount === 1 ? "item" : "item"}
+            {format(
+              itemCount === 1
+                ? t.account.totalItemsOne
+                : t.account.totalItemsMany,
+              { count: itemCount }
+            )}
           </span>
           <span
             className="text-lg font-semibold text-[#0F3B59]"
@@ -149,7 +157,7 @@ const OrderCard = ({ order }: OrderCardProps) => {
               className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-circle bg-[#DBA12C] px-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#C08D1F]"
               data-testid="order-pay-now-link"
             >
-              Bayar Sekarang
+              {t.account.payNow}
             </LocalizedClientLink>
           )}
 
@@ -159,7 +167,7 @@ const OrderCard = ({ order }: OrderCardProps) => {
             className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-circle bg-[#0F3B59] px-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#0B2E45]"
             data-testid="order-details-link"
           >
-            Lihat Detail
+            {t.order.viewDetails}
             <span className="transition-transform duration-300 group-hover/card:translate-x-1">
               <ArrowIcon />
             </span>

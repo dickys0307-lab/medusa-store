@@ -1,6 +1,8 @@
 import { HttpTypes } from "@medusajs/types"
 import { clx } from "@medusajs/ui"
 import React from "react"
+import { useTranslations } from "@lib/context/locale-context"
+import { format } from "@lib/i18n"
 
 type OptionSelectProps = {
   option: HttpTypes.StoreProductOption
@@ -19,13 +21,14 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
   "data-testid": dataTestId,
   disabled,
 }) => {
+  const t = useTranslations()
   const filteredOptions = (option.values ?? []).map((v) => v.value)
 
   return (
     <div className="flex flex-col gap-y-2.5">
       <div className="flex items-center justify-between gap-3">
         <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#0F3B59]">
-          Select {title}
+          {format(t.product.selectOptionNamed, { title })}
         </span>
         {current && (
           <span className="text-[11px] text-[#5B7080]">{current}</span>
@@ -35,7 +38,7 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
         className="flex flex-wrap gap-2"
         data-testid={dataTestId}
         role="group"
-        aria-label={`Select ${title}`}
+        aria-label={format(t.product.selectOptionNamed, { title })}
       >
         {filteredOptions.map((v) => {
           const selected = v === current

@@ -1,6 +1,9 @@
+"use client"
+
 import { clx } from "@medusajs/ui"
 import { HttpTypes } from "@medusajs/types"
 
+import { useTranslations } from "@lib/context/locale-context"
 import {
   getCustomerOrderStatus,
   getOrderTimeline,
@@ -57,6 +60,7 @@ const labelClass = (state: OrderTimelineStepState) =>
  * badge + tab colours.
  */
 const OrderTimeline = ({ order }: OrderTimelineProps) => {
+  const t = useTranslations()
   const steps = getOrderTimeline(order)
   const status = getCustomerOrderStatus(order)
   const halted = status === "canceled" || status === "refunded"
@@ -137,8 +141,9 @@ const OrderTimeline = ({ order }: OrderTimelineProps) => {
 
       {halted && (
         <p className="mt-4 text-xs text-[#94A3B8]">
-          Progres pesanan dihentikan karena statusnya{" "}
-          {status === "canceled" ? "dibatalkan" : "dana dikembalikan"}.
+          {status === "canceled"
+            ? t.order.timelineCanceled
+            : t.order.timelineRefunded}
         </p>
       )}
     </div>

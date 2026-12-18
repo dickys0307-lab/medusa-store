@@ -5,9 +5,107 @@ import medusaError from "@lib/util/medusa-error"
 import { getAuthHeaders } from "./cookies"
 import { HttpTypes } from "@medusajs/types"
 
+const BACKEND_URL =
+  process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ||
+  process.env.MEDUSA_BACKEND_URL ||
+  "http://localhost:9000"
+
+const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || ""
+
+export type CancelOrderResult =
+  | { success: true; order: HttpTypes.StoreOrder }
+  | { success: false; error: string; requiresAuth?: boolean }
+
+const safeJson = async (response: Response): Promise<any> => {
+  const raw = await response.text().catch(() => "")
+  if (!raw) {
+    return null
+  }
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return { message: raw }
+  }
+}
+
+/**
+ * POST /store/orders/:id/cancel
+ *
+ * Lets the signed-in customer cancel their own order while it is still awaiting
+ * payment or being processed. The backend re-validates the live status and runs
+ * the core cancel-order workflow (stock release + payment/refund + persisted
+ * `canceled` status), so the change survives a refresh or a new session.
+ */
+export const cancelOrder = async (
+  orderId: string
+): Promise<CancelOrderResult> => {
+  if (!orderId) {
+    return { success: false, error: "Pesanan tidak ditemukan." }
+  }
+
+  const headers: Record<string, string> = {
+    "x-publishable-api-key": PUBLISHABLE_KEY,
+    "Content-Type": "application/json",
+  }
+  const authHeaders = await getAuthHeaders()
+  if ("authorization" in authHeaders) {
+    headers["authorization"] = authHeaders.authorization
+  }
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 20000)
+
+  try {
+    const response = await fetch(`${BACKEND_URL}/store/orders/${orderId}/cancel`, {
+      method: "POST",
+      headers,
+      credentials: "include",
+      signal: controller.signal,
+      cache: "no-store",
+    })
+
+    const payload = await safeJson(response)
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        return {
+          success: false,
+          requiresAuth: true,
+          error:
+            (typeof payload?.message === "string" ? payload.message : null) ??
+            "Silakan masuk untuk membatalkan pesanan.",
+        }
+      }
+
+      return {
+        success: false,
+        error:
+          (typeof payload?.message === "string" ? payload.message : null) ??
+          "Pesanan tidak dapat dibatalkan. Silakan coba lagi.",
+      }
+    }
+
+    return { success: true, order: payload?.order as HttpTypes.StoreOrder }
+  } catch (error: any) {
+    if (error?.name === "AbortError") {
+      return { success: false, error: "Server tidak merespons (timeout). Coba lagi." }
+    }
+    return {
+      success: false,
+      error: `Tidak dapat terhubung ke server (${BACKEND_URL}). Pastikan backend Medusa berjalan.`,
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export const retrieveOrder = async (id: string) => {
   const headers = {
     ...(await getAuthHeaders()),
+  }
+
+  if (!("authorization" in headers)) {
+    return null
   }
 
   return sdk.client
@@ -15,15 +113,17 @@ export const retrieveOrder = async (id: string) => {
       method: "GET",
       query: {
         fields:
-          "*payment_collections.payments,*fulfillments,*items,*items.metadata,*items.variant,*items.product",
+          "*payment_collections.payments,*fulfillments,*items,*items.metadata,*items.variant,*items.variant.options,*items.product",
       },
       headers,
       // Always read the live order so admin changes (payment, fulfillment,
       // status) show up on refresh without waiting for a cache window.
       cache: "no-store",
     })
-    .then(({ order }) => order)
-    .catch((err) => medusaError(err))
+    .then(({ order }) => order ?? null)
+    .catch((err) => {
+      medusaError(err)
+    })
 }
 
 export const listOrders = async (
@@ -31,27 +131,29 @@ export const listOrders = async (
   offset: number = 0,
   filters?: Record<string, any>
 ) => {
-  const headers = {
-    ...(await getAuthHeaders()),
+  const authHeaders = await getAuthHeaders()
+
+  if (!("authorization" in authHeaders)) {
+    return null
   }
 
-  return sdk.client
-    .fetch<HttpTypes.StoreOrderListResponse>(`/store/orders`, {
-      method: "GET",
-      query: {
+  return sdk.store.order
+    .list(
+      {
         limit,
         offset,
         order: "-created_at",
-        fields: "*items,+items.metadata,*items.variant,*items.product",
+        fields:
+          "*payment_collections.payments,*fulfillments,*items,*items.metadata,*items.variant,*items.variant.options,*items.product",
         ...filters,
       },
-      headers,
-      // Orders are per-customer and must reflect the latest Medusa state on
-      // every open/refresh, so they are never served from the cache.
-      cache: "no-store",
+      { Authorization: authHeaders.authorization }
+    )
+    .then(({ orders }) => orders ?? [])
+    .catch((err) => {
+      console.error("listOrders failed:", err?.message ?? err)
+      return null
     })
-    .then(({ orders }) => orders)
-    .catch((err) => medusaError(err))
 }
 
 export const createTransferRequest = async (

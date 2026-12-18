@@ -40,6 +40,9 @@ const reviewSchema = z.object({
   rejection_reason: z.string().trim().max(2000).optional(),
   refund_amount: z.number().finite().nonnegative().optional(),
   refund_method: z.enum(REFUND_METHODS).optional(),
+  refund_bank_name: z.string().trim().max(120).optional(),
+  refund_account_number: z.string().trim().max(60).optional(),
+  refund_account_holder: z.string().trim().max(120).optional(),
   refund_reference: z.string().trim().max(200).optional(),
   refund_note: z.string().trim().max(2000).optional(),
 })
@@ -134,20 +137,15 @@ export async function PATCH(req: MedusaRequest, res: MedusaResponse) {
       })
     }
 
-    if (!body.refund_method) {
-      return res.status(400).json({
-        code: "refund_method_required",
-        message: "Metode pencatatan refund wajib diisi.",
-      })
-    }
-
     update.refund_amount = amount
-    update.refund_method = body.refund_method
+    update.refund_method = body.refund_method ?? "bank_transfer"
+    update.refund_bank_name = body.refund_bank_name ?? null
+    update.refund_account_number = body.refund_account_number ?? null
+    update.refund_account_holder = body.refund_account_holder ?? null
     update.refund_reference = body.refund_reference ?? null
     update.refund_note = body.refund_note ?? null
-    // COD refunds are settled as cash, not through a payment gateway. The
-    // method (cash_on_delivery) records how it was handled so reporting never
-    // treats it as captured online funds.
+    // Refunds are settled via manual bank transfer, so recording one always
+    // captures the destination bank account alongside the amount.
     update.refund_status = "recorded"
   }
 
@@ -179,6 +177,18 @@ export async function PATCH(req: MedusaRequest, res: MedusaResponse) {
       (body.action === "record_refund"
         ? body.refund_method
         : dispute.refund_method) as string | null,
+    refund_bank_name:
+      (body.action === "record_refund"
+        ? body.refund_bank_name
+        : dispute.refund_bank_name) as string | null,
+    refund_account_number:
+      (body.action === "record_refund"
+        ? body.refund_account_number
+        : dispute.refund_account_number) as string | null,
+    refund_account_holder:
+      (body.action === "record_refund"
+        ? body.refund_account_holder
+        : dispute.refund_account_holder) as string | null,
     currency_code: String(dispute.currency_code ?? "idr"),
   })
 

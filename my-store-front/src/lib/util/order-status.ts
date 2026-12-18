@@ -226,6 +226,20 @@ export const getOrderStatusMeta = (order: HttpTypes.StoreOrder): OrderStatusMeta
 export const isOrderReviewable = (order: HttpTypes.StoreOrder): boolean =>
   getCustomerOrderStatus(order) === "completed"
 
+/** Statuses a customer is still allowed to self-cancel from. */
+const CANCELLABLE_STATUSES = new Set<CustomerOrderStatus>(["to_pay", "processing"])
+
+/**
+ * Single source of truth for "can the customer still cancel this order?".
+ *
+ * Reuses the same status derivation that drives every badge/tab so the cancel
+ * button can never appear on an order the backend would reject. Only orders
+ * still awaiting payment or being processed are cancellable — once shipped (or
+ * completed / canceled / refunded) the action is no longer offered.
+ */
+export const isOrderCancellable = (order: HttpTypes.StoreOrder): boolean =>
+  CANCELLABLE_STATUSES.has(getCustomerOrderStatus(order))
+
 /* -------------------------------------------------------------------------- */
 /* Tabs                                                                       */
 /* -------------------------------------------------------------------------- */

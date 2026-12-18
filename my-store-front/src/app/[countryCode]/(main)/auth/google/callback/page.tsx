@@ -5,6 +5,7 @@ import {
   linkGoogleCustomer,
 } from "@lib/data/customer"
 import { sdk } from "@lib/config"
+import { useTranslations } from "@lib/context/locale-context"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { AuthShell } from "@modules/auth/components/auth-ui"
 import { useParams, useRouter } from "next/navigation"
@@ -40,15 +41,14 @@ const isExistingCustomerError = (error: unknown) => {
 }
 
 export default function GoogleCallbackPage() {
+  const t = useTranslations()
   const { countryCode } = useParams() as { countryCode?: string }
   const router = useRouter()
   const hasStarted = useRef(false)
   const [status, setStatus] = useState<"loading" | "success" | "error">(
     "loading"
   )
-  const [message, setMessage] = useState(
-    "Completing Google sign-in, please wait..."
-  )
+  const [message, setMessage] = useState(t.auth.googleCompleting)
 
   useEffect(() => {
     if (hasStarted.current) {
@@ -73,15 +73,13 @@ export default function GoogleCallbackPage() {
         if (errorCode) {
           throw new Error(
             errorCode === "access_denied"
-              ? "Google sign-in was cancelled. Please try again."
-              : "Google sign-in failed. Please try again."
+              ? t.auth.googleCancelled
+              : t.auth.googleSignInFailed
           )
         }
 
         if (!queryParams.code) {
-          throw new Error(
-            "Google did not return an authorization code. Please try again."
-          )
+          throw new Error(t.auth.googleMissingCode)
         }
 
         const callbackToken = await sdk.auth.callback(
@@ -91,9 +89,7 @@ export default function GoogleCallbackPage() {
         )
 
         if (typeof callbackToken !== "string") {
-          throw new Error(
-            "Google SSO is not configured. Please check the store configuration."
-          )
+          throw new Error(t.auth.googleSsoNotConfigured)
         }
 
         const payload = decodeJwtPayload(callbackToken)
@@ -111,9 +107,7 @@ export default function GoogleCallbackPage() {
             typeof emailValue === "string" ? emailValue.trim().toLowerCase() : ""
 
           if (!email) {
-            throw new Error(
-              "Google did not share an email address. Please try again."
-            )
+            throw new Error(t.auth.googleMissingEmail)
           }
 
           const fullName =
@@ -150,9 +144,7 @@ export default function GoogleCallbackPage() {
           const refreshed = await sdk.auth.refresh()
 
           if (!("token" in refreshed) || typeof refreshed.token !== "string") {
-            throw new Error(
-              "Could not finish Google sign-in. Please try again."
-            )
+            throw new Error(t.auth.googleFinishFailed)
           }
 
           finalToken = refreshed.token
@@ -162,15 +154,15 @@ export default function GoogleCallbackPage() {
 
         window.sessionStorage.removeItem("google_return_to")
         setStatus("success")
-        setMessage("Signed in successfully. Redirecting...")
+        setMessage(t.auth.googleSignedIn)
         router.replace(returnTo)
         router.refresh()
       } catch (error) {
         const rawMessage = error instanceof Error ? error.message : String(error)
         const friendlyMessage = /not configured|unavailable/i.test(rawMessage)
-          ? "Google SSO is not configured or unavailable. Please try again later."
+          ? t.auth.googleUnavailableLater
           : /fetch failed|network|timeout|timeout/i.test(rawMessage)
-            ? "Could not reach the server during Google sign-in. Please try again."
+            ? t.auth.googleServerUnreachable
             : rawMessage
 
         setStatus("error")
@@ -179,13 +171,13 @@ export default function GoogleCallbackPage() {
     }
 
     run()
-  }, [countryCode, router])
+  }, [countryCode, router, t])
 
   return (
     <AuthShell
-      eyebrow="Secure sign-in"
-      title="Google sign-in"
-      subtitle="Finishing your Google authentication"
+      eyebrow={t.auth.googleCallbackEyebrow}
+      title={t.auth.googleCallbackTitle}
+      subtitle={t.auth.googleCallbackSubtitle}
     >
       <div className="flex min-h-[320px] flex-col items-center justify-center gap-y-6 text-center">
         {status === "loading" && (
@@ -219,7 +211,7 @@ export default function GoogleCallbackPage() {
               href="/login"
               className="text-small-semi text-[#0F3B59] underline underline-offset-4"
             >
-              Back to login
+              {t.auth.backToLogin}
             </LocalizedClientLink>
           </>
         )}

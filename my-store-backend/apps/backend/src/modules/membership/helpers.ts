@@ -15,6 +15,20 @@ export const VOUCHER_DISCOUNT_TYPES = [
 ] as const
 export type VoucherDiscountType = (typeof VOUCHER_DISCOUNT_TYPES)[number]
 
+/**
+ * Who may redeem a voucher / promotion.
+ *
+ *  - general -> usable by anyone, no membership required.
+ *  - member  -> restricted to active VIP members (appears in the member wallet
+ *               and can be bundled into a Membership plan).
+ *  - both    -> usable by anyone AND eligible to be bundled into a plan.
+ */
+export const VOUCHER_TARGETS = ["general", "member", "both"] as const
+export type VoucherTarget = (typeof VOUCHER_TARGETS)[number]
+
+/** Metadata key on a Medusa promotion that stores the access target. */
+export const PROMOTION_TARGET_KEY = "target_audience"
+
 export type VoucherTemplate = {
   title: string
   description?: string | null
@@ -22,6 +36,12 @@ export type VoucherTemplate = {
   discount_value: number
   min_purchase?: number | null
   valid_days?: number
+  /**
+   * Id of the Promotions entry this template was picked from. When present the
+   * activation flow reuses that promotion instead of minting a new one, which
+   * is how selected vouchers from Promotions flow into a VIP plan.
+   */
+  promotion_id?: string | null
 }
 
 /** Absolute-fallback plan, used by the seed script and the plans endpoint. */
@@ -97,13 +117,33 @@ export const normalizeDiscountType = (
     : "percentage"
 }
 
+export const normalizeVoucherTarget = (
+  value?: string | null
+): VoucherTarget => {
+  const candidate = (value ?? "").trim().toLowerCase()
+  return (VOUCHER_TARGETS as readonly string[]).includes(candidate)
+    ? (candidate as VoucherTarget)
+    : "general"
+}
+
+/**
+ * Reads the access target off a promotion's metadata, defaulting to
+ * `general` so promotions created before this feature stay usable by anyone.
+ */
+export const readPromotionTarget = (
+  metadata?: Record<string, unknown> | null
+): VoucherTarget => {
+  const raw = metadata?.[PROMOTION_TARGET_KEY]
+  return normalizeVoucherTarget(typeof raw === "string" ? raw : null)
+}
+
 export const normalizeVoucherTemplates = (value: unknown): VoucherTemplate[] => {
   if (!Array.isArray(value)) {
     return []
   }
 
   return value
-    .map((entry) => {
+    .map((entry): VoucherTemplate | null => {
       const record = (entry ?? {}) as Record<string, unknown>
       const title = String(record.title ?? "").trim()
       const discountType = normalizeDiscountType(
@@ -122,7 +162,8 @@ export const normalizeVoucherTemplates = (value: unknown): VoucherTemplate[] => 
         discount_value: discountValue,
         min_purchase: toNumber(record.min_purchase),
         valid_days: toNumber(record.valid_days) ?? 30,
-      } satisfies VoucherTemplate
+        promotion_id: record.promotion_id ? String(record.promotion_id) : null,
+      }
     })
     .filter((entry): entry is VoucherTemplate => entry !== null)
 }

@@ -6,6 +6,7 @@ import {
 } from "@lib/data/cart"
 import compareAddresses from "@lib/util/compare-addresses"
 import useToggleState from "@lib/hooks/use-toggle-state"
+import { useTranslations } from "@lib/context/locale-context"
 import { MapPin, Plus, Star } from "@medusajs/icons"
 import { Button, Heading, Text, clx } from "@medusajs/ui"
 import { HttpTypes } from "@medusajs/types"
@@ -24,6 +25,7 @@ type AddressPickerProps = {
 }
 
 const AddressPicker = ({ cart, customer }: AddressPickerProps) => {
+  const t = useTranslations()
   const router = useRouter()
   const pathname = usePathname()
   const { state: isOpen, open, close } = useToggleState(false)
@@ -80,7 +82,7 @@ const AddressPicker = ({ cart, customer }: AddressPickerProps) => {
       setApplyingId(null)
 
       if (!result.success) {
-        setApplyError(result.error ?? "Gagal menerapkan alamat.")
+        setApplyError(result.error ?? t.checkout.addressApplyError)
         return
       }
 
@@ -95,7 +97,7 @@ const AddressPicker = ({ cart, customer }: AddressPickerProps) => {
       <div className="rounded-xl border border-[#E2E8F0] bg-white p-5">
         <div className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#5B7080]">
           <MapPin className="h-3.5 w-3.5" aria-hidden />
-          Alamat pengiriman
+          {t.checkout.shippingAddress}
         </div>
 
         {cart?.shipping_address ? (
@@ -125,8 +127,7 @@ const AddressPicker = ({ cart, customer }: AddressPickerProps) => {
           </>
         ) : (
           <Text className="text-sm text-[#5B7080]">
-            Belum ada alamat terpilih. Pilih salah satu alamat tersimpan atau isi
-            alamat manual di bawah.
+            {t.checkout.pickerEmpty}
           </Text>
         )}
 
@@ -137,7 +138,7 @@ const AddressPicker = ({ cart, customer }: AddressPickerProps) => {
           data-testid="choose-address-button"
         >
           <MapPin className="h-3.5 w-3.5" aria-hidden />
-          Pilih Alamat Lain
+          {t.checkout.chooseAddress}
         </button>
       </div>
 
@@ -149,7 +150,7 @@ const AddressPicker = ({ cart, customer }: AddressPickerProps) => {
       >
         <Modal.Title>
           <Heading className="mb-2">
-            {showAddForm ? "Tambah alamat baru" : "Pilih alamat pengiriman"}
+            {showAddForm ? t.checkout.pickerAddTitle : t.checkout.pickerTitle}
           </Heading>
         </Modal.Title>
 
@@ -166,14 +167,14 @@ const AddressPicker = ({ cart, customer }: AddressPickerProps) => {
               <div className="flex w-full flex-col gap-y-3">
                 <div className="grid grid-cols-1 gap-3 small:grid-cols-2">
                   <Input
-                    label="Nama depan"
+                    label={t.checkout.firstName}
                     name="first_name"
                     required
                     autoComplete="given-name"
                     data-testid="picker-first-name-input"
                   />
                   <Input
-                    label="Nama belakang"
+                    label={t.checkout.lastName}
                     name="last_name"
                     required
                     autoComplete="family-name"
@@ -182,21 +183,21 @@ const AddressPicker = ({ cart, customer }: AddressPickerProps) => {
                 </div>
                 <div className="grid grid-cols-1 gap-3 small:grid-cols-2">
                   <Input
-                    label="Nomor telepon"
+                    label={t.checkout.pickerPhoneNumber}
                     name="phone"
                     required
                     autoComplete="tel"
                     data-testid="picker-phone-input"
                   />
                   <Input
-                    label="Label alamat (Rumah / Kantor)"
+                    label={t.checkout.pickerAddressNameLabel}
                     name="address_name"
                     autoComplete="off"
                     data-testid="picker-address-name-input"
                   />
                 </div>
                 <Input
-                  label="Alamat lengkap"
+                  label={t.checkout.pickerFullAddress}
                   name="address_1"
                   required
                   autoComplete="address-line1"
@@ -222,10 +223,10 @@ const AddressPicker = ({ cart, customer }: AddressPickerProps) => {
                   className="h-10"
                   data-testid="picker-back-button"
                 >
-                  Kembali
+                  {t.common.back}
                 </Button>
                 <SubmitButton data-testid="picker-save-button">
-                  Simpan &amp; pakai alamat
+                  {t.checkout.pickerSaveAndUse}
                 </SubmitButton>
               </div>
             </Modal.Footer>
@@ -263,7 +264,7 @@ const AddressPicker = ({ cart, customer }: AddressPickerProps) => {
                           )}
                           {address.is_default_shipping && (
                             <span className="brand-badge-gold shrink-0">
-                              Default
+                              {t.checkout.pickerDefault}
                             </span>
                           )}
                         </div>
@@ -297,7 +298,9 @@ const AddressPicker = ({ cart, customer }: AddressPickerProps) => {
                         data-testid="picker-use-address-button"
                       >
                         {isApplying ? <Spinner /> : <Star />}
-                        {isActive ? "Dipakai" : "Pakai alamat ini"}
+                        {isActive
+                          ? t.checkout.pickerInUse
+                          : t.checkout.pickerUseAddress}
                       </button>
                     </div>
                   )
@@ -323,7 +326,7 @@ const AddressPicker = ({ cart, customer }: AddressPickerProps) => {
                   data-testid="picker-add-new-button"
                 >
                   <Plus />
-                  <span className="ml-2">Tambah Alamat Baru</span>
+                  <span className="ml-2">{t.checkout.pickerAddNew}</span>
                 </Button>
                 <Button
                   type="button"
@@ -332,7 +335,7 @@ const AddressPicker = ({ cart, customer }: AddressPickerProps) => {
                   className="h-10"
                   data-testid="picker-cancel-button"
                 >
-                  Tutup
+                  {t.common.close}
                 </Button>
               </div>
             </Modal.Footer>

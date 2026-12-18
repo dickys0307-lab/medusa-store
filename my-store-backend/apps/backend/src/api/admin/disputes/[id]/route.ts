@@ -3,7 +3,7 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { DISPUTE_MODULE } from "../../../../modules/dispute"
 import DisputeModuleService from "../../../../modules/dispute/service"
 import { deriveOrderStage, isCodOrder } from "../../../../modules/dispute/helpers"
-import { loadDisputeOrder } from "../../../../modules/dispute/query"
+import { loadCustomerRefundAccount, loadDisputeOrder } from "../../../../modules/dispute/query"
 
 /**
  * GET /admin/disputes/:id
@@ -42,5 +42,35 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       }
     : null
 
-  res.json({ dispute, order: orderSummary })
+  // The customer's saved refund bank account, so the "Catat Refund" form can
+  // auto-fill it. Falls back to the snapshot stored on the dispute when the
+  // customer never saved an account (legacy/disputes recorded before).
+  const customerRefundAccount = await loadCustomerRefundAccount(
+    req.scope,
+    order?.customer_id ?? null
+  )
+
+  const refundAccount = {
+    bank_name:
+      customerRefundAccount.bank_name ?? dispute.refund_bank_name ?? null,
+    account_number:
+      customerRefundAccount.account_number ??
+      dispute.refund_account_number ??
+      null,
+    account_holder:
+      customerRefundAccount.account_holder ??
+      dispute.refund_account_holder ??
+      null,
+  }
+
+  res.json({
+    dispute,
+    order: orderSummary,
+    refund_account: refundAccount,
+    has_refund_account: Boolean(
+      refundAccount.bank_name ||
+        refundAccount.account_number ||
+        refundAccount.account_holder
+    ),
+  })
 }

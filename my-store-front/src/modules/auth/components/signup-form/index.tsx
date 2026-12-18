@@ -5,11 +5,13 @@ import { useParams, useRouter } from "next/navigation"
 import { toast } from "@medusajs/ui"
 
 import { signup } from "@lib/data/customer"
+import { useTranslations } from "@lib/context/locale-context"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { TextField } from "@modules/auth/components/auth-ui"
 import GoogleButton from "@modules/auth/components/google-button"
 
 const SignupForm = () => {
+  const t = useTranslations()
   const router = useRouter()
   const { countryCode } = useParams() as { countryCode: string }
 
@@ -30,22 +32,22 @@ const SignupForm = () => {
     setError(null)
 
     if (!fullName.trim()) {
-      setError("Please enter your full name.")
+      setError(t.auth.fullNameRequired)
       return
     }
 
     if (!email.trim()) {
-      setError("Please enter your email address.")
+      setError(t.auth.emailRequired)
       return
     }
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match.")
+      setError(t.auth.passwordsDoNotMatch)
       return
     }
 
     if (password.length < 8) {
-      setError("Password must be at least 8 characters.")
+      setError(t.auth.passwordMinLength)
       return
     }
 
@@ -65,16 +67,16 @@ const SignupForm = () => {
       const result = await signup(null, formData)
 
       if (!result?.success) {
-        setError(result?.message || "Unable to send the verification code.")
+        setError(result?.message || t.auth.unableSendCode)
         return
       }
 
-      toast.success(result.message || "Verification code sent")
+      toast.success(result.message || t.auth.codeSent)
       router.push(
         `/${countryCode}/verify-otp?email=${encodeURIComponent(result.email)}`
       )
     } catch (err: any) {
-      setError(err?.toString() ?? "Unable to create your account right now.")
+      setError(err?.toString() ?? t.auth.unableCreateAccount)
     } finally {
       setIsPending(false)
     }
@@ -83,7 +85,7 @@ const SignupForm = () => {
   return (
     <form className="flex w-full flex-col gap-y-5" onSubmit={onSubmit} noValidate>
       <TextField
-        label="Full Name"
+        label={t.auth.fullName}
         name="full_name"
         type="text"
         autoComplete="name"
@@ -95,7 +97,7 @@ const SignupForm = () => {
       />
 
       <TextField
-        label="Email"
+        label={t.auth.email}
         name="email"
         type="email"
         autoComplete="email"
@@ -107,11 +109,11 @@ const SignupForm = () => {
       />
 
       <TextField
-        label="Password"
+        label={t.auth.password}
         name="password"
         type="password"
         autoComplete="new-password"
-        placeholder="At least 8 characters"
+        placeholder={t.auth.passwordPlaceholder}
         value={password}
         onChange={(event) => setPassword(event.target.value)}
         required
@@ -119,11 +121,11 @@ const SignupForm = () => {
       />
 
       <TextField
-        label="Confirm Password"
+        label={t.auth.confirmPassword}
         name="confirm_password"
         type="password"
         autoComplete="new-password"
-        placeholder="Repeat your password"
+        placeholder={t.auth.confirmPasswordPlaceholder}
         value={confirmPassword}
         onChange={(event) => setConfirmPassword(event.target.value)}
         required
@@ -142,7 +144,7 @@ const SignupForm = () => {
         className="inline-flex min-h-[44px] w-full items-center justify-center rounded-circle bg-[#0F3B59] px-6 text-base-semi text-white transition-colors duration-200 hover:bg-[#0d3450] disabled:cursor-not-allowed disabled:opacity-60"
         data-testid="create-account-button"
       >
-        {isPending ? "Sending code..." : "Create Account"}
+        {isPending ? t.auth.sendingCode : t.auth.signUp}
       </button>
 
       <div className="flex items-center gap-x-3">
@@ -151,22 +153,22 @@ const SignupForm = () => {
           className="text-xsmall-regular uppercase tracking-[0.2em]"
           style={{ color: "#7D929E" }}
         >
-          or
+          {t.auth.or}
         </span>
         <span className="h-px flex-1 bg-[#E6E9EB]" />
       </div>
 
-      <GoogleButton label="Sign up with Google" />
+      <GoogleButton label={t.auth.signUpGoogle} />
 
       <p className="text-center text-small-regular" style={{ color: "#7D929E" }}>
-        Already have an account?{" "}
+        {t.auth.haveAccount}{" "}
         <LocalizedClientLink
           href="/login"
           className="font-semibold transition-colors hover:text-[#0F3B59]"
           style={{ color: "#0F3B59" }}
           data-testid="login-link"
         >
-          Log in
+          {t.auth.logInLink}
         </LocalizedClientLink>
       </p>
     </form>

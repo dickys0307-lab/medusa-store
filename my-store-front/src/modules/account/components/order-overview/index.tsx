@@ -6,6 +6,7 @@ import OrderCard from "../order-card"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { HttpTypes } from "@medusajs/types"
 import { clx } from "@medusajs/ui"
+import { useTranslations } from "@lib/context/locale-context"
 import {
   ORDER_TABS,
   ORDER_TAB_EMPTY_STATE,
@@ -45,32 +46,36 @@ const EmptyState = ({
   description: string
   withCta?: boolean
   testId?: string
-}) => (
-  <div
-    className="brand-card flex w-full flex-col items-center gap-4 py-14 text-center"
-    data-testid={testId}
-  >
-    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EAF1F7] text-[#0F3B59]">
-      <PackageIcon />
-    </span>
-    <div className="flex max-w-sm flex-col gap-1">
-      <h2 className="text-lg font-semibold text-[#0F3B59]">{title}</h2>
-      <p className="text-sm leading-6 text-[#5B7080]">{description}</p>
+}) => {
+  const t = useTranslations()
+  return (
+    <div
+      className="brand-card flex w-full flex-col items-center gap-4 py-14 text-center"
+      data-testid={testId}
+    >
+      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EAF1F7] text-[#0F3B59]">
+        <PackageIcon />
+      </span>
+      <div className="flex max-w-sm flex-col gap-1">
+        <h2 className="text-lg font-semibold text-[#0F3B59]">{title}</h2>
+        <p className="text-sm leading-6 text-[#5B7080]">{description}</p>
+      </div>
+      {withCta && (
+        <LocalizedClientLink
+          href="/store"
+          prefetch
+          className="brand-button-primary mt-1"
+          data-testid="continue-shopping-button"
+        >
+          {t.cart.emptyCta}
+        </LocalizedClientLink>
+      )}
     </div>
-    {withCta && (
-      <LocalizedClientLink
-        href="/store"
-        prefetch
-        className="brand-button-primary mt-1"
-        data-testid="continue-shopping-button"
-      >
-        Mulai belanja
-      </LocalizedClientLink>
-    )}
-  </div>
-)
+  )
+}
 
 const OrderOverview = ({ orders }: OrderOverviewProps) => {
+  const t = useTranslations()
   const [activeTab, setActiveTab] = useState<OrderTabKey>("all")
 
   const list = useMemo(() => orders ?? [], [orders])
@@ -98,7 +103,7 @@ const OrderOverview = ({ orders }: OrderOverviewProps) => {
       <div
         className="no-scrollbar -mx-1 flex items-center gap-2 overflow-x-auto px-1 py-0.5"
         role="tablist"
-        aria-label="Filter pesanan"
+        aria-label={t.account.filterOrders}
         data-testid="order-tabs"
       >
         {ORDER_TABS.map((tab) => {

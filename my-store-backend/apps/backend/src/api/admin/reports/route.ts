@@ -40,7 +40,34 @@ import {
 
 export type ReportType = "sales" | "inventory" | "aftersales"
 
-const LOW_STOCK_THRESHOLD = 5
+// Stock buckets — a single source of truth shared by the table, the summary
+// cards and the CSV export so the numbers on screen always agree with the file:
+//   Stok Aman    : stok > 100
+//   Stok Cukup   : 20 <= stok <= 100
+//   Stok Menipis : 0 < stok < 20
+//   Stok Habis   : stok <= 0
+const AMPLE_STOCK_THRESHOLD = 100
+const LOW_STOCK_THRESHOLD = 20
+
+const STOCK_AVAILABILITY_VALUES: StockAvailability[] = [
+  "in_stock",
+  "sufficient_stock",
+  "low_stock",
+  "out_of_stock",
+]
+
+const classifyStock = (quantity: number): StockAvailability => {
+  if (quantity <= 0) {
+    return "out_of_stock"
+  }
+  if (quantity < LOW_STOCK_THRESHOLD) {
+    return "low_stock"
+  }
+  if (quantity > AMPLE_STOCK_THRESHOLD) {
+    return "in_stock"
+  }
+  return "sufficient_stock"
+}
 
 /* -------------------------------------------------------------------------- */
 /* Shared types                                                               */
@@ -74,6 +101,12 @@ type SalesReport = {
   rows: SalesRow[]
 }
 
+type StockAvailability =
+  | "in_stock"
+  | "sufficient_stock"
+  | "low_stock"
+  | "out_of_stock"
+
 type InventoryRow = {
   variant_id: string
   sku: string | null
@@ -82,12 +115,13 @@ type InventoryRow = {
   product_title: string
   product_status: string | null
   inventory_quantity: number
-  availability: "in_stock" | "low_stock" | "out_of_stock"
+  availability: StockAvailability
 }
 
 type InventorySummary = {
   total_skus: number
   ready_stock: number
+  sufficient_stock: number
   low_stock: number
   out_of_stock: number
 }
@@ -231,7 +265,8 @@ const SALES_ORDER_FIELDS = [
 const buildSalesReport = async (
   container: MedusaContainer,
   from: string | null,
-  to: string | null
+  to: string | null,
+  statusFilter: CustomerOrderStage | null
 ): Promise<SalesReport> => {
   const query = container.resolve<QueryGraph>(ContainerRegistrationKeys.QUERY)
 
@@ -257,7 +292,7 @@ const buildSalesReport = async (
     orders = []
   }
 
-  const rows: SalesRow[] = orders.map((order) => {
+  const allRows: SalesRow[] = orders.map((order) => {
     const stage = deriveOrderStage(order) as CustomerOrderStage
     const customer = order.customer as
       | { first_name?: string | null; last_name?: string | null; email?: string | null }
@@ -288,6 +323,14 @@ const buildSalesReport = async (
       currency_code: order.currency_code ?? "idr",
     }
   })
+
+  // The status filter narrows the table — and therefore the CSV export — to a
+  // single order stage. The summary metrics track the same filtered set so the
+  // numbers on screen always match the rows that get downloaded. An empty
+  // filter keeps the previous behaviour (every order in the date range).
+  const rows = statusFilter
+    ? allRows.filter((row) => row.stage === statusFilter)
+    : allRows
 
   const status_counts: Record<string, number> = {}
   for (const key of STAGE_KEYS) {
@@ -325,7 +368,7 @@ const buildSalesReport = async (
       paid_order_count: paidRows.length,
       status_counts,
     },
-    rows: rows.sort((a, b) => (a.created_at < b.created_at ? 1 : -1)),
+    rows: [...rows].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)),
   }
 }
 
@@ -440,7 +483,8 @@ const buildVariantStockMap = async (
 }
 
 const buildInventoryReport = async (
-  container: MedusaContainer
+  container: MedusaContainer,
+  stockFilter: StockAvailability | null
 ): Promise<InventoryReport> => {
   const query = container.resolve<QueryGraph>(ContainerRegistrationKeys.QUERY)
 
@@ -477,19 +521,15 @@ const buildInventoryReport = async (
     stockMap = new Map()
   }
 
-  const rows: InventoryRow[] = variants.map((variant) => {
+  const allRows: InventoryRow[] = variants.map((variant) => {
     // `manage_inventory: false` means the variant is not stock-tracked, so it is
     // always sellable regardless of the (empty) inventory levels.
     const isTracked = variant.manage_inventory !== false
     const quantity = stockMap.get(variant.id) ?? 0
 
-    const availability: InventoryRow["availability"] = !isTracked
-      ? "in_stock"
-      : quantity <= 0
-        ? "out_of_stock"
-        : quantity <= LOW_STOCK_THRESHOLD
-          ? "low_stock"
-          : "in_stock"
+    const availability: StockAvailability = isTracked
+      ? classifyStock(quantity)
+      : "in_stock"
 
     return {
       variant_id: variant.id,
@@ -503,16 +543,29 @@ const buildInventoryReport = async (
     }
   })
 
+  // The stock-status filter narrows the table — and therefore the CSV export —
+  // to a single availability bucket. The summary cards track the same filtered
+  // set (with the same thresholds) so the numbers on screen always agree with
+  // the rows that get downloaded. An empty filter keeps the previous behaviour
+  // (the whole catalogue).
+  const rows = stockFilter
+    ? allRows.filter((row) => row.availability === stockFilter)
+    : allRows
+
   const summary: InventorySummary = {
     total_skus: rows.length,
     ready_stock: rows.filter((r) => r.availability === "in_stock").length,
+    sufficient_stock: rows.filter((r) => r.availability === "sufficient_stock")
+      .length,
     low_stock: rows.filter((r) => r.availability === "low_stock").length,
     out_of_stock: rows.filter((r) => r.availability === "out_of_stock").length,
   }
 
   return {
     summary,
-    rows: rows.sort((a, b) => a.inventory_quantity - b.inventory_quantity),
+    rows: [...rows].sort(
+      (a, b) => a.inventory_quantity - b.inventory_quantity
+    ),
   }
 }
 
@@ -679,6 +732,24 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const from = parseDateParam(req.query?.from)
   const to = parseDateParam(req.query?.to)
 
+  // Optional per-tab status filters. "all" (or an unknown value) means "no
+  // filter", so the report behaves exactly as before when nothing is selected.
+  const rawStatus =
+    typeof req.query?.status === "string" ? req.query.status.trim() : ""
+  const statusFilter: CustomerOrderStage | null = STAGE_KEYS.includes(
+    rawStatus as CustomerOrderStage
+  )
+    ? (rawStatus as CustomerOrderStage)
+    : null
+
+  const rawStock =
+    typeof req.query?.stock === "string" ? req.query.stock.trim() : ""
+  const stockFilter: StockAvailability | null = STOCK_AVAILABILITY_VALUES.includes(
+    rawStock as StockAvailability
+  )
+    ? (rawStock as StockAvailability)
+    : null
+
   const response: {
     type: ReportType
     from: string | null
@@ -694,14 +765,14 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   try {
     switch (type) {
       case "inventory":
-        response.data = await buildInventoryReport(req.scope)
+        response.data = await buildInventoryReport(req.scope, stockFilter)
         break
       case "aftersales":
         response.data = await buildAfterSalesReport(req.scope, from, to)
         break
       case "sales":
       default:
-        response.data = await buildSalesReport(req.scope, from, to)
+        response.data = await buildSalesReport(req.scope, from, to, statusFilter)
         break
     }
   } catch (error) {

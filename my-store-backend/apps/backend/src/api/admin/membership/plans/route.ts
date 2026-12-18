@@ -5,6 +5,7 @@ import { MEMBERSHIP_MODULE } from "../../../../modules/membership"
 import MembershipModuleService from "../../../../modules/membership/service"
 import { ensureDefaultPlan } from "../../../../modules/membership/activation"
 import { normalizeVoucherTemplates, toNumber } from "../../../../modules/membership/helpers"
+import { resolveVoucherTemplatesFromPromotions } from "../../../../modules/membership/promotions"
 
 type PlanBody = {
   name?: string
@@ -13,8 +14,44 @@ type PlanBody = {
   duration_days?: number | string
   benefits?: unknown
   voucher_templates?: unknown
+  /** Promotion ids picked from the Promotions dashboard (new picker flow). */
+  voucher_promotion_ids?: unknown
   is_active?: boolean
   sort_order?: number | string
+}
+
+export const toPromotionIdList = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.map((entry) => String(entry)).filter((entry) => entry.length > 0)
+    : []
+
+/**
+ * Resolves the plan's voucher templates from either the picked promotion ids
+ * (new Membership picker) or a raw `voucher_templates` payload (legacy JSON),
+ * so existing plans keep working while new plans use Promotions as the source.
+ *
+ * When promotion ids are picked, any hand-written template that predates the
+ * picker (i.e. has no `promotion_id`) is preserved so editing a legacy plan can
+ * never silently drop the vouchers it already had.
+ */
+export const resolveVoucherTemplates = async (
+  scope: MedusaRequest["scope"],
+  body: PlanBody
+): Promise<unknown> => {
+  if (body.voucher_promotion_ids === undefined) {
+    return body.voucher_templates
+  }
+
+  const fromPromotions = await resolveVoucherTemplatesFromPromotions(
+    scope,
+    toPromotionIdList(body.voucher_promotion_ids)
+  )
+
+  const legacy = normalizeVoucherTemplates(body.voucher_templates).filter(
+    (template) => !template.promotion_id
+  )
+
+  return [...fromPromotions, ...legacy]
 }
 
 export const buildPlanRecord = (body: PlanBody): Record<string, unknown> => {
@@ -67,7 +104,10 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
  */
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const service = req.scope.resolve<MembershipModuleService>(MEMBERSHIP_MODULE)
-  const record = buildPlanRecord((req.body ?? {}) as PlanBody)
+  const body = (req.body ?? {}) as PlanBody
+
+  const voucherTemplates = await resolveVoucherTemplates(req.scope, body)
+  const record = buildPlanRecord({ ...body, voucher_templates: voucherTemplates })
 
   const [plan] = await service.createMembershipPlans([record])
 

@@ -3,6 +3,9 @@ import { getProductRibbonMap } from "@lib/data/flash-sale"
 import { RIBBON_PRESETS } from "@lib/util/ribbon"
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import FavoriteButton from "@modules/common/components/favorite-button"
+import { getServerTranslations } from "@lib/i18n/server"
+import { format } from "@lib/i18n"
 import Thumbnail from "../thumbnail"
 import PreviewPrice from "./price"
 import AddToCartButton from "./quick-add"
@@ -31,6 +34,7 @@ export default async function ProductPreview({
   variant?: "default" | "compact"
 }) {
   const compact = variant === "compact"
+  const { t } = await getServerTranslations()
   const { cheapestPrice } = getProductPrice({ product })
 
   const countryCode = region?.countries?.[0]?.iso_2 ?? ""
@@ -77,12 +81,14 @@ export default async function ProductPreview({
 
   const flashLabel =
     ribbon?.type === "flash_sale" && cheapestPrice?.percentage_diff
-      ? `FLASH SALE · ${cheapestPrice.percentage_diff}%`
+      ? format(t.product.flashSaleBadge, {
+          percent: cheapestPrice.percentage_diff,
+        })
       : ribbonPreset?.label
 
   const badge = !inStock
     ? {
-        label: "Sold out",
+        label: t.product.soldOut,
         background: BRAND_WARM_GRAY,
         color: BRAND_SLATE,
         border: BRAND_WARM_GRAY,
@@ -96,16 +102,16 @@ export default async function ProductPreview({
       }
     : onSale
     ? {
-        label: "Sale",
+        label: t.common.sale,
         background: BRAND_GOLD,
         color: BRAND_NAVY,
         border: BRAND_GOLD,
       }
     : isNew
-    ? { label: "New", background: BRAND_NAVY, color: "#FFFFFF", border: BRAND_NAVY }
+    ? { label: t.common.new, background: BRAND_NAVY, color: "#FFFFFF", border: BRAND_NAVY }
     : isFeatured
     ? {
-        label: "Featured",
+        label: t.product.featured,
         background: BRAND_NAVY,
         color: "#FFFFFF",
         border: BRAND_NAVY,
@@ -170,24 +176,19 @@ export default async function ProductPreview({
         )}
 
         {!compact && (
-          <span
-            className="absolute right-3 top-3 inline-flex h-8 w-8 translate-y-1 items-center justify-center rounded-circle bg-white/90 opacity-0 shadow-sm backdrop-blur transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100"
-            style={{ color: BRAND_NAVY }}
-            aria-hidden
-          >
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M7 17 17 7M9 7h8v8" />
-            </svg>
-          </span>
+          <FavoriteButton
+            productId={product.id}
+            size={16}
+            className="pointer-events-auto absolute right-3 top-3 z-10"
+          />
+        )}
+
+        {compact && (
+          <FavoriteButton
+            productId={product.id}
+            size={14}
+            className="pointer-events-auto absolute right-2 top-2 z-10"
+          />
         )}
       </div>
 
@@ -229,7 +230,7 @@ export default async function ProductPreview({
               color: inStock ? "#5E4513" : BRAND_SLATE,
             }}
           >
-            {inStock ? "In stock" : "Sold out"}
+            {inStock ? t.common.inStock : t.product.soldOut}
           </span>
         </div>
       </div>

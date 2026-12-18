@@ -7,6 +7,7 @@ import { toast } from "@medusajs/ui"
 import { addToCart } from "@lib/data/cart"
 import CartIcon from "@modules/common/icons/cart"
 import { BRAND_GOLD, BRAND_NAVY } from "@lib/brand"
+import { useTranslations } from "@lib/context/locale-context"
 
 type AddToCartButtonProps = {
   variantId: string | null
@@ -27,6 +28,7 @@ const AddToCartButton = ({
   const [status, setStatus] = useState<Status>("idle")
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const router = useRouter()
+  const t = useTranslations()
 
   const handleAdd = useCallback(
     async (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -45,7 +47,7 @@ const AddToCartButton = ({
         // Confirm immediately so the card never feels blocked by the cart
         // re-render, then refresh the header badge in the background.
         setStatus("added")
-        toast.success("Added to cart")
+        toast.success(t.product.added)
         router.refresh()
 
         if (resetTimer.current) {
@@ -54,10 +56,10 @@ const AddToCartButton = ({
         resetTimer.current = setTimeout(() => setStatus("idle"), 1600)
       } catch {
         setStatus("idle")
-        toast.error("Could not add to cart")
+        toast.error(t.product.addError)
       }
     },
-    [variantId, countryCode, router, status]
+    [variantId, countryCode, router, status, t]
   )
 
   const isAdding = status === "adding"
@@ -68,7 +70,7 @@ const AddToCartButton = ({
       type="button"
       onClick={handleAdd}
       disabled={!variantId || isAdding}
-      aria-label={variantId ? "Quick add to cart" : "Sold out"}
+      aria-label={variantId ? t.product.quickAddAria : t.product.soldOut}
       aria-live="polite"
       data-testid="add-to-cart-button"
       className={`inline-flex ${
@@ -103,12 +105,12 @@ const AddToCartButton = ({
         <CartIcon size={15} />
       )}
       {!variantId
-        ? "Sold out"
+        ? t.product.soldOut
         : isAdding
-        ? "Adding..."
+        ? t.product.adding
         : isAdded
-        ? "Added"
-        : "Quick add"}
+        ? t.product.addedShort
+        : t.product.quickAdd}
     </button>
   )
 }

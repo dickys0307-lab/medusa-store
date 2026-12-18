@@ -10,6 +10,8 @@ import {
   BRAND_SLATE,
   BRAND_WARM_GRAY,
 } from "@lib/brand"
+import { format } from "@lib/i18n"
+import { getServerTranslations } from "@lib/i18n/server"
 
 const ArrowRight = ({ className }: { className?: string }) => (
   <svg
@@ -67,6 +69,8 @@ const CARD_THEMES = [
  * Medusa collections. Hidden entirely when the catalogue has no collections.
  */
 export default async function CollectionHighlights() {
+  const { t } = await getServerTranslations()
+
   let collections: HttpTypes.StoreCollection[] = []
 
   try {
@@ -100,14 +104,13 @@ export default async function CollectionHighlights() {
                 className="h-px w-8"
                 style={{ backgroundColor: BRAND_GOLD }}
               />
-              Explore the range
+              {t.home.exploreTheRange}
             </span>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight text-black small:text-4xl">
-              Shop the collections
+              {t.home.shopCollections}
             </h2>
             <p className="mt-3 text-sm leading-6" style={{ color: BRAND_SLATE }}>
-              Curated groups of pieces that belong together — pick a collection
-              to start browsing.
+              {t.home.shopCollectionsCopy}
             </p>
           </div>
 
@@ -116,7 +119,7 @@ export default async function CollectionHighlights() {
             className="group inline-flex w-fit items-center gap-2 rounded-circle border bg-white px-5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.18em] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#0F3B59] hover:text-white"
             style={{ borderColor: `${BRAND_NAVY}33`, color: BRAND_NAVY }}
           >
-            View all collections
+            {t.home.viewAllCollections}
             <ArrowRight className="transition-transform duration-300 group-hover:translate-x-1" />
           </LocalizedClientLink>
         </div>
@@ -150,7 +153,7 @@ export default async function CollectionHighlights() {
                     className="text-[9px] font-semibold uppercase tracking-[0.24em]"
                     style={{ color: theme.accent }}
                   >
-                    Collection
+                    {t.home.collectionLabel}
                   </span>
                   <span
                     className="flex h-9 w-9 items-center justify-center rounded-circle transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
@@ -187,16 +190,14 @@ export default async function CollectionHighlights() {
                     style={{ color: theme.body }}
                   >
                     {productCount > 0
-                      ? `${productCount} ${
-                          productCount === 1 ? "product" : "products"
-                        }`
-                      : "Fresh edit"}
+                      ? format(t.home.productCount, { count: productCount })
+                      : t.home.freshEdit}
                   </span>
                   <span
                     className="mt-5 inline-flex items-center gap-1.5 border-t pt-3 text-[10px] font-semibold uppercase tracking-[0.18em]"
                     style={{ color: theme.title, borderColor: theme.divider }}
                   >
-                    Explore
+                    {t.home.explore}
                     <ArrowRight className="transition-transform duration-300 group-hover:translate-x-1" />
                   </span>
                 </div>

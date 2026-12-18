@@ -12,6 +12,7 @@ import Modal from "@modules/common/components/modal"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import { HttpTypes } from "@medusajs/types"
 import { addCustomerAddress } from "@lib/data/customer"
+import { useTranslations } from "@lib/context/locale-context"
 
 const AddAddress = ({
   region,
@@ -20,6 +21,7 @@ const AddAddress = ({
   region: HttpTypes.StoreRegion
   addresses: HttpTypes.StoreCustomerAddress[]
 }) => {
+  const t = useTranslations()
   const [successState, setSuccessState] = useState(false)
   const { state, open, close: closeModal } = useToggleState(false)
 
@@ -56,13 +58,13 @@ const AddAddress = ({
       >
         <div>
           <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#5B7080]">
-            Address book
+            {t.account.addressBook}
           </span>
           <span className="mt-1 block text-lg font-semibold text-[#0F3B59]">
-            New address
+            {t.account.newAddress}
           </span>
           <span className="mt-1 block text-sm text-[#5B7080]">
-            Add a shipping address for faster checkout.
+            {t.account.addAddressHint}
           </span>
         </div>
         <span className="flex h-12 w-12 items-center justify-center rounded-circle bg-[#FDF3DE] text-[#8A6414] transition-transform duration-300 group-hover:rotate-90">
@@ -72,21 +74,21 @@ const AddAddress = ({
 
       <Modal isOpen={state} close={close} data-testid="add-address-modal">
         <Modal.Title>
-          <Heading className="mb-2">Add address</Heading>
+          <Heading className="mb-2">{t.account.addAddress}</Heading>
         </Modal.Title>
         <form action={formAction}>
           <Modal.Body>
             <div className="flex flex-col gap-y-2">
               <div className="grid grid-cols-2 gap-x-2">
                 <Input
-                  label="First name"
+                  label={t.account.firstName}
                   name="first_name"
                   required
                   autoComplete="given-name"
                   data-testid="first-name-input"
                 />
                 <Input
-                  label="Last name"
+                  label={t.account.lastName}
                   name="last_name"
                   required
                   autoComplete="family-name"
@@ -94,13 +96,13 @@ const AddAddress = ({
                 />
               </div>
               <Input
-                label="Label alamat (Rumah / Kantor)"
+                label={t.checkout.pickerAddressNameLabel}
                 name="address_name"
                 autoComplete="off"
                 data-testid="address-name-input"
               />
               <Input
-                label="Address"
+                label={t.checkout.address}
                 name="address_1"
                 required
                 autoComplete="address-line1"
@@ -115,7 +117,7 @@ const AddAddress = ({
                 data-testid="country-select"
               />
               <Input
-                label="Phone"
+                label={t.account.phone}
                 name="phone"
                 autoComplete="phone"
                 data-testid="phone-input"
@@ -130,7 +132,7 @@ const AddAddress = ({
                 data-testid="is-default-checkbox"
               />
               <span className="text-sm text-[#5B7080]">
-                Jadikan sebagai alamat utama (default)
+                {t.account.setAsDefault}
               </span>
             </label>
             {formState.error && (
@@ -151,9 +153,9 @@ const AddAddress = ({
                 className="h-10"
                 data-testid="cancel-button"
               >
-                Cancel
+                {t.common.cancel}
               </Button>
-              <SubmitButton data-testid="save-button">Save</SubmitButton>
+              <SubmitButton data-testid="save-button">{t.common.save}</SubmitButton>
             </div>
           </Modal.Footer>
         </form>

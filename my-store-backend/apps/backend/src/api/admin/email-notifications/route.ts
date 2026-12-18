@@ -8,7 +8,7 @@ import EmailNotificationModuleService from "../../../modules/email-notification/
  * Lists the most recent notification email log entries, newest first.
  *
  * Optional query params:
- *   ?type=order_placed|payment_captured|abandoned_cart|sample
+ *   ?type=order_placed|payment_captured|order_shipped|order_canceled|order_completed|refund_processed|dispute_submitted|sample
  *   ?limit=100
  */
 export async function GET(req: MedusaRequest, res: MedusaResponse) {

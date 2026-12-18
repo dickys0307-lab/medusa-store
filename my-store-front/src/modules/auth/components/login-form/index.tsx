@@ -5,11 +5,13 @@ import { useParams, useRouter } from "next/navigation"
 import { toast } from "@medusajs/ui"
 
 import { login } from "@lib/data/customer"
+import { useTranslations } from "@lib/context/locale-context"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { TextField } from "@modules/auth/components/auth-ui"
 import GoogleButton from "@modules/auth/components/google-button"
 
 const LoginForm = () => {
+  const t = useTranslations()
   const router = useRouter()
   const { countryCode } = useParams() as { countryCode: string }
 
@@ -41,11 +43,11 @@ const LoginForm = () => {
         return
       }
 
-      toast.success("Welcome back")
+      toast.success(t.account.welcomeBack)
       router.push(`/${countryCode}/account`)
       router.refresh()
     } catch (err: any) {
-      setError(err?.toString() ?? "Unable to sign in right now.")
+      setError(err?.toString() ?? t.auth.unableSignIn)
     } finally {
       setIsPending(false)
     }
@@ -54,7 +56,7 @@ const LoginForm = () => {
   return (
     <form className="flex w-full flex-col gap-y-5" onSubmit={onSubmit} noValidate>
       <TextField
-        label="Email"
+        label={t.auth.email}
         name="email"
         type="email"
         autoComplete="email"
@@ -66,7 +68,7 @@ const LoginForm = () => {
       />
 
       <TextField
-        label="Password"
+        label={t.auth.password}
         name="password"
         type="password"
         autoComplete="current-password"
@@ -83,7 +85,7 @@ const LoginForm = () => {
           className="text-small-regular transition-colors hover:text-[#0F3B59]"
           style={{ color: "#7D929E" }}
         >
-          Forgot Password?
+          {t.auth.forgotPassword}
         </LocalizedClientLink>
       </div>
 
@@ -99,7 +101,7 @@ const LoginForm = () => {
         className="inline-flex min-h-[44px] w-full items-center justify-center rounded-circle bg-[#0F3B59] px-6 text-base-semi text-white transition-colors duration-200 hover:bg-[#0d3450] disabled:cursor-not-allowed disabled:opacity-60"
         data-testid="sign-in-button"
       >
-        {isPending ? "Signing in..." : "Sign In"}
+        {isPending ? t.auth.signingIn : t.auth.signIn}
       </button>
 
       <div className="flex items-center gap-x-3">
@@ -108,22 +110,22 @@ const LoginForm = () => {
           className="text-xsmall-regular uppercase tracking-[0.2em]"
           style={{ color: "#7D929E" }}
         >
-          or
+          {t.auth.or}
         </span>
         <span className="h-px flex-1 bg-[#E6E9EB]" />
       </div>
 
-      <GoogleButton label="Sign in with Google" />
+      <GoogleButton label={t.auth.signInGoogle} />
 
       <p className="text-center text-small-regular" style={{ color: "#7D929E" }}>
-        Don&apos;t have an account?{" "}
+        {t.auth.noAccount}{" "}
         <LocalizedClientLink
           href="/signup"
           className="font-semibold transition-colors hover:text-[#0F3B59]"
           style={{ color: "#0F3B59" }}
           data-testid="signup-link"
         >
-          Sign up
+          {t.auth.signUpLink}
         </LocalizedClientLink>
       </p>
     </form>

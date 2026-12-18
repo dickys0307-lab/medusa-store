@@ -11,6 +11,7 @@ import OrderDisputes from "@modules/order/components/order-disputes"
 import OrderReviews from "@modules/order/components/order-reviews"
 import OrderSummary from "@modules/order/components/order-summary"
 import OrderTracking from "@modules/order/components/order-tracking"
+import OrderCancel from "@modules/order/components/order-cancel"
 import ShippingDetails from "@modules/order/components/shipping-details"
 import PaymentDetails from "@modules/order/components/payment-details"
 import {
@@ -18,6 +19,7 @@ import {
   getCustomerOrderStatus,
   getOrderStatusMeta,
 } from "@lib/util/order-status"
+import { format, useTranslations } from "@lib/context/locale-context"
 import React from "react"
 
 type OrderDetailsTemplateProps = {
@@ -43,6 +45,7 @@ const ArrowLeftIcon = () => (
 const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
   order,
 }) => {
+  const t = useTranslations()
   const itemCount =
     order.items?.reduce((acc, item) => acc + item.quantity, 0) ?? 0
   const status = getCustomerOrderStatus(order)
@@ -52,10 +55,10 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 small:flex-row small:items-end small:justify-between">
         <div>
-          <span className="brand-eyebrow">My account</span>
+          <span className="brand-eyebrow">{t.account.title}</span>
           <div className="mt-1 flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-semibold tracking-tight text-[#0F3B59] small:text-3xl">
-              Order #{order.display_id}
+              {format(t.order.orderHeading, { id: order.display_id })}
             </h1>
             <OrderStatusBadge
               status={status}
@@ -64,7 +67,9 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
             />
           </div>
           <p className="mt-1 text-sm text-[#5B7080]">
-            Dibuat {formatOrderDateTime(order.created_at)}
+            {format(t.order.createdAt, {
+              date: formatOrderDateTime(order.created_at),
+            })}
           </p>
         </div>
 
@@ -75,7 +80,7 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
           data-testid="back-to-overview-button"
         >
           <ArrowLeftIcon />
-          Back to orders
+          {t.order.backToOrders}
         </LocalizedClientLink>
       </div>
 
@@ -85,9 +90,9 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
       >
         <div className="flex flex-col gap-6">
           <section className="brand-card" data-testid="order-progress-section">
-            <span className="brand-eyebrow">Progress</span>
+            <span className="brand-eyebrow">{t.order.progress}</span>
             <h2 className="mt-1 text-xl font-semibold text-[#0F3B59]">
-              Status pesanan
+              {t.order.orderStatus}
             </h2>
             <p className="mt-2 text-sm leading-6 text-[#5B7080]">
               {statusMeta.description}
@@ -96,6 +101,8 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
               <OrderTimeline order={order} />
             </div>
           </section>
+
+          <OrderCancel order={order} />
 
           <OrderTracking order={order} />
 
@@ -106,13 +113,13 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
           <section className="brand-card overflow-hidden !p-0">
             <div className="flex items-center justify-between border-b border-[#E2E8F0] px-6 py-5 small:px-8">
               <div>
-                <span className="brand-eyebrow">Items</span>
+                <span className="brand-eyebrow">{t.order.items}</span>
                 <h2 className="mt-1 text-xl font-semibold text-[#0F3B59]">
-                  Order contents
+                  {t.order.orderContents}
                 </h2>
               </div>
               <span className="brand-badge-navy">
-                {itemCount} {itemCount === 1 ? "item" : "items"}
+                {itemCount} {itemCount === 1 ? t.order.itemOne : t.order.itemMany}
               </span>
             </div>
             <div className="px-6 py-2 small:px-8">

@@ -16,6 +16,8 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import CartIcon from "@modules/common/icons/cart"
 import Thumbnail from "@modules/products/components/thumbnail"
 import { BRAND_GOLD, BRAND_NAVY } from "@lib/brand"
+import { useTranslations } from "@lib/context/locale-context"
+import { format } from "@lib/i18n"
 import { usePathname } from "next/navigation"
 import { Fragment, useEffect, useRef, useState } from "react"
 
@@ -28,6 +30,7 @@ const CartDropdown = ({
     undefined
   )
   const [cartDropdownOpen, setCartDropdownOpen] = useState(false)
+  const t = useTranslations()
 
   const open = () => setCartDropdownOpen(true)
   const close = () => setCartDropdownOpen(false)
@@ -86,7 +89,7 @@ const CartDropdown = ({
           <LocalizedClientLink
             className="inline-flex h-full items-center text-black transition-colors hover:text-[#0F3B59]"
             href="/cart"
-            aria-label={`Cart, ${totalItems} item${totalItems === 1 ? "" : "s"}`}
+            aria-label={format(t.cart.ariaLabel, { count: totalItems })}
             data-testid="nav-cart-link"
           >
             <span className="relative inline-flex">
@@ -119,7 +122,7 @@ const CartDropdown = ({
             data-testid="nav-cart-dropdown"
           >
             <div className="p-4 flex items-center justify-center">
-              <h3 className="text-large-semi">Cart</h3>
+              <h3 className="text-large-semi">{t.cart.title}</h3>
             </div>
             {cartState && cartState.items?.length ? (
               <>
@@ -167,7 +170,7 @@ const CartDropdown = ({
                                   data-testid="cart-item-quantity"
                                   data-value={item.quantity}
                                 >
-                                  Quantity: {item.quantity}
+                                  {t.common.quantity}: {item.quantity}
                                 </span>
                               </div>
                               <div className="flex justify-end">
@@ -184,7 +187,7 @@ const CartDropdown = ({
                             className="mt-1"
                             data-testid="cart-item-remove-button"
                           >
-                            Remove
+                            {t.common.remove}
                           </DeleteButton>
                         </div>
                       </div>
@@ -193,8 +196,7 @@ const CartDropdown = ({
                 <div className="p-4 flex flex-col gap-y-4 text-small-regular">
                   <div className="flex items-center justify-between">
                     <span className="text-ui-fg-base font-semibold">
-                      Subtotal{" "}
-                      <span className="font-normal">(excl. taxes)</span>
+                      {t.cart.subtotalExclTaxes}
                     </span>
                     <span
                       className="text-large-semi"
@@ -213,7 +215,7 @@ const CartDropdown = ({
                       size="large"
                       data-testid="go-to-cart-button"
                     >
-                      Go to cart
+                      {t.cart.goToCart}
                     </Button>
                   </LocalizedClientLink>
                 </div>
@@ -227,12 +229,12 @@ const CartDropdown = ({
                   >
                     <span>0</span>
                   </div>
-                  <span>Your shopping bag is empty.</span>
+                  <span>{t.cart.bagEmpty}</span>
                   <div>
                     <LocalizedClientLink href="/store">
                       <>
-                        <span className="sr-only">Go to all products page</span>
-                        <Button onClick={close}>Explore products</Button>
+                        <span className="sr-only">{t.footer.allProducts}</span>
+                        <Button onClick={close}>{t.cart.exploreProducts}</Button>
                       </>
                     </LocalizedClientLink>
                   </div>

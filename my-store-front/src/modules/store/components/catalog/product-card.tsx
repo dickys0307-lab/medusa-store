@@ -3,6 +3,7 @@
 import Image from "next/image"
 
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import FavoriteButton from "@modules/common/components/favorite-button"
 import AddToCartButton from "@modules/products/components/product-preview/quick-add"
 import {
   BRAND_GOLD,
@@ -13,8 +14,9 @@ import {
   BRAND_WARM_GRAY,
 } from "@lib/brand"
 import type { CatalogProduct } from "@lib/util/catalog"
+import { useTranslations } from "@lib/context/locale-context"
 
-import { ArrowRightIcon, ImagePlaceholderIcon } from "./icons"
+import { ImagePlaceholderIcon } from "./icons"
 
 export default function ProductCard({
   product,
@@ -23,12 +25,13 @@ export default function ProductCard({
   product: CatalogProduct
   countryCode: string
 }) {
+  const t = useTranslations()
   const badge = !product.inStock
-    ? { label: "Habis", background: BRAND_WARM_GRAY, color: BRAND_SLATE }
+    ? { label: t.common.outOfStock, background: BRAND_WARM_GRAY, color: BRAND_SLATE }
     : product.onSale
-    ? { label: "Sale", background: BRAND_GOLD, color: BRAND_NAVY }
+    ? { label: t.common.sale, background: BRAND_GOLD, color: BRAND_NAVY }
     : product.isNew
-    ? { label: "New", background: BRAND_NAVY, color: "#FFFFFF" }
+    ? { label: t.common.new, background: BRAND_NAVY, color: "#FFFFFF" }
     : null
 
   return (
@@ -82,13 +85,11 @@ export default function ProductCard({
           <span className="absolute inset-0 bg-white/55 backdrop-blur-[1px]" aria-hidden />
         )}
 
-        <span
-          className="absolute right-3 top-3 inline-flex h-8 w-8 translate-y-1 items-center justify-center rounded-circle bg-white/90 opacity-0 shadow-sm backdrop-blur transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100"
-          style={{ color: BRAND_NAVY }}
-          aria-hidden
-        >
-          <ArrowRightIcon />
-        </span>
+        <FavoriteButton
+          productId={product.id}
+          size={16}
+          className="pointer-events-auto absolute right-3 top-3 z-10"
+        />
       </div>
 
       <div className="pointer-events-none relative z-0 flex flex-1 flex-col gap-y-1.5 p-4">
@@ -123,7 +124,7 @@ export default function ProductCard({
               </span>
             )}
             <span className="text-sm font-semibold" style={{ color: BRAND_NAVY }}>
-              {product.priceLabel ?? "Harga belum tersedia"}
+              {product.priceLabel ?? t.store.priceUnavailable}
             </span>
           </div>
 
@@ -134,7 +135,7 @@ export default function ProductCard({
               color: product.inStock ? "#5E4513" : BRAND_SLATE,
             }}
           >
-            {product.inStock ? "Ready" : "Habis"}
+            {product.inStock ? t.product.readyStock : t.common.outOfStock}
           </span>
         </div>
       </div>

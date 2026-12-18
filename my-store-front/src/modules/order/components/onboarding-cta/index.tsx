@@ -1,24 +1,26 @@
 "use client"
 
 import { resetOnboardingState } from "@lib/data/onboarding"
+import { useTranslations } from "@lib/context/locale-context"
 import { Button, Container, Text } from "@medusajs/ui"
 
 const OnboardingCta = ({ orderId }: { orderId: string }) => {
+  const t = useTranslations()
   return (
     <Container className="max-w-4xl h-full bg-ui-bg-subtle w-full">
       <div className="flex flex-col gap-y-4 center p-4 md:items-center">
         <Text className="text-ui-fg-base text-xl">
-          Your test order was successfully created! 🎉
+          {t.order.onboardingTitle}
         </Text>
         <Text className="text-ui-fg-subtle text-small-regular">
-          You can now complete setting up your store in the admin.
+          {t.order.onboardingBody}
         </Text>
         <Button
           className="w-fit"
           size="xlarge"
           onClick={() => resetOnboardingState(orderId)}
         >
-          Complete setup in admin
+          {t.order.onboardingCta}
         </Button>
       </div>
     </Container>

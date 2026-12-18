@@ -21,6 +21,7 @@ import {
   STOREFRONT_NAME,
   STOREFRONT_TAGLINE,
 } from "@lib/brand"
+import { getServerTranslations } from "@lib/i18n/server"
 
 export const metadata: Metadata = {
   title: `${STOREFRONT_NAME} — ${STOREFRONT_TAGLINE}`,
@@ -161,6 +162,8 @@ function FlashSaleSkeleton() {
  * slow or unreachable Medusa backend can never blank out the home page.
  */
 async function HomeCatalog({ countryCode }: { countryCode: string }) {
+  const { t } = await getServerTranslations()
+
   let region: HttpTypes.StoreRegion | null = null
   let products: HttpTypes.StoreProduct[] = []
 
@@ -205,17 +208,16 @@ async function HomeCatalog({ countryCode }: { countryCode: string }) {
                 className="h-px w-8"
                 style={{ backgroundColor: BRAND_GOLD }}
               />
-              Curated for you
+              {t.home.curatedForYou}
             </span>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight text-black small:text-4xl">
-              Top Picks For You
+              {t.home.topPicks}
             </h2>
             <p
               className="mt-3 text-sm leading-6"
               style={{ color: BRAND_SLATE }}
             >
-              Our latest arrivals, hand-picked for their quality, detail, and
-              everyday ease.
+              {t.home.topPicksCopy}
             </p>
           </div>
 
@@ -224,7 +226,7 @@ async function HomeCatalog({ countryCode }: { countryCode: string }) {
             className="group inline-flex w-fit items-center gap-2 rounded-circle border bg-white px-5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.18em] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#0F3B59] hover:text-white"
             style={{ borderColor: `${BRAND_NAVY}33`, color: BRAND_NAVY }}
           >
-            View all products
+            {t.home.viewAllProducts}
             <svg
               width="14"
               height="14"
@@ -261,13 +263,13 @@ async function HomeCatalog({ countryCode }: { countryCode: string }) {
               className="text-[10px] uppercase tracking-[0.24em]"
               style={{ color: BRAND_NAVY }}
             >
-              Full catalogue
+              {t.home.fullCatalogue}
             </span>
             <p className="mt-2 text-lg font-semibold text-black">
-              There is more to explore.
+              {t.home.moreToExplore}
             </p>
             <p className="mt-1 text-sm" style={{ color: BRAND_SLATE }}>
-              Browse every piece in the collection, at your own pace.
+              {t.home.moreToExploreCopy}
             </p>
           </div>
           <LocalizedClientLink
@@ -275,7 +277,7 @@ async function HomeCatalog({ countryCode }: { countryCode: string }) {
             className="group inline-flex shrink-0 items-center gap-2 rounded-circle px-6 py-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-white transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_32px_-20px_rgba(15,59,89,0.8)]"
             style={{ backgroundColor: BRAND_NAVY }}
           >
-            Explore the store
+            {t.home.exploreStore}
             <svg
               width="14"
               height="14"

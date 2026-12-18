@@ -3,6 +3,7 @@ import { CardElement } from "@stripe/react-stripe-js"
 import type { StripeCardElementOptions } from "@stripe/stripe-js"
 import React, { useContext, useMemo, type JSX } from "react"
 
+import { useTranslations } from "@lib/context/locale-context"
 import SkeletonCardDetails from "@modules/skeletons/components/skeleton-card-details"
 import { StripeContext } from "../payment-wrapper/stripe-context"
 import PaymentContainer from "./index"
@@ -26,6 +27,7 @@ export const StripeCardContainer = ({
   setError,
   setCardComplete,
 }: StripeCardContainerProps) => {
+  const t = useTranslations()
   const stripeReady = useContext(StripeContext)
 
   const useOptions: StripeCardElementOptions = useMemo(() => {
@@ -56,7 +58,7 @@ export const StripeCardContainer = ({
         (stripeReady ? (
           <div className="mt-4 transition-all duration-150 ease-in-out">
             <Text className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#5B7080]">
-              Enter your card details
+              {t.checkout.enterCardDetailsFull}
             </Text>
             <CardElement
               options={useOptions as StripeCardElementOptions}

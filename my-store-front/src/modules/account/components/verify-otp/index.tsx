@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import { useEffect, useMemo, useState, useTransition } from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
@@ -10,8 +10,10 @@ import {
   resendSignupOtp,
   verifySignupOtp,
 } from "@lib/data/customer"
+import { useTranslations } from "@lib/context/locale-context"
 
 export default function VerifyOtp() {
+  const t = useTranslations()
   const router = useRouter()
   const params = useParams()
   const searchParams = useSearchParams()
@@ -40,13 +42,13 @@ export default function VerifyOtp() {
     setError(null)
     setInfo(null)
     if (!email) {
-      setError("Email tidak ditemukan. Silakan daftar ulang.")
+      setError(t.account.emailNotFound)
       return
     }
     startTransition(async () => {
       const res = await verifySignupOtp(email, otp.trim())
       if (!res?.success) {
-        setError(res?.message || "Kode OTP tidak valid.")
+        setError(res?.message || t.account.otpInvalid)
         return
       }
       const done = await completeVerifiedSignup({
@@ -57,7 +59,7 @@ export default function VerifyOtp() {
         phone: pendingData?.phone,
       })
       if (!done?.success) {
-        setError(done?.message || "Gagal menyelesaikan pendaftaran.")
+        setError(done?.message || t.account.signupFailed)
         return
       }
       try {
@@ -70,7 +72,7 @@ export default function VerifyOtp() {
 
   const handleResend = async () => {
     if (!email) {
-      setError("Email tidak ditemukan. Silakan daftar ulang.")
+      setError(t.account.emailNotFound)
       return
     }
     setResending(true)
@@ -79,31 +81,33 @@ export default function VerifyOtp() {
     const res = await resendSignupOtp(email)
     setResending(false)
     if (!res?.success) {
-      setError(res?.message || "Gagal mengirim ulang OTP.")
+      setError(res?.message || t.account.otpResendFailed)
       return
     }
-    setInfo(res?.message || "Kode OTP baru telah dikirim.")
+    setInfo(res?.message || t.account.otpResent)
   }
 
   return (
     <div className="flex w-full justify-center py-4 small:py-8">
       <div className="brand-card w-full max-w-lg">
         <div className="mb-6 flex flex-col items-center gap-2 text-center">
-          <span className="brand-eyebrow">Verifikasi Email</span>
+          <span className="brand-eyebrow">{t.auth.otpTitle}</span>
           <h1 className="text-2xl font-semibold tracking-tight text-[#0F3B59]">
-            Masukkan Kode OTP
+            {t.account.enterOtp}
           </h1>
           <p className="text-sm leading-6 text-[#5B7080]">
-            Kami telah mengirim kode 6 digit ke{" "}
-            <span className="font-medium text-[#0F3B59]">{email || "email Anda"}</span>.
-            Kode berlaku selama 10 menit.
+            {t.account.otpSentTo}{" "}
+            <span className="font-medium text-[#0F3B59]">
+              {email || t.account.yourEmail}
+            </span>
+            {t.account.otpValidity}
           </p>
         </div>
 
         <form onSubmit={handleVerify} className="flex w-full flex-col">
           <div className="flex flex-col w-full gap-y-2">
             <Input
-              label="Kode OTP"
+              label={t.auth.otpCode}
               name="otp"
               required
               type="text"
@@ -126,7 +130,7 @@ export default function VerifyOtp() {
             data-testid="verify-otp-button"
             disabled={!canVerify || pending}
           >
-            {pending ? "Memverifikasi..." : "Verify"}
+            {pending ? t.auth.verifying : t.auth.verify}
           </SubmitButton>
         </form>
 
@@ -138,16 +142,16 @@ export default function VerifyOtp() {
             className="brand-link font-semibold disabled:opacity-50"
             data-testid="resend-otp-button"
           >
-            {resending ? "Mengirim..." : "Resend OTP"}
+            {resending ? t.account.sending : t.account.resendOtp}
           </button>
           <span>
-            Salah email?{" "}
+            {t.account.wrongEmail}{" "}
             <button
               type="button"
               onClick={() => router.push(`/${countryCode}/account`)}
               className="brand-link font-semibold"
             >
-              Kembali ke daftar
+              {t.account.backToRegister}
             </button>
           </span>
         </div>

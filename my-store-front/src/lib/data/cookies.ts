@@ -1,12 +1,27 @@
 import "server-only"
 import { cookies as nextCookies } from "next/headers"
 
+export const CUSTOMER_AUTH_COOKIE = "_medusa_jwt"
+
+export const normalizeAuthToken = (value: unknown): string | null => {
+  if (typeof value === "string") {
+    const token = value.trim().replace(/^Bearer\s+/i, "")
+    return token || null
+  }
+
+  if (value && typeof value === "object" && "token" in value) {
+    return normalizeAuthToken((value as { token?: unknown }).token)
+  }
+
+  return null
+}
+
 export const getAuthHeaders = async (): Promise<
   { authorization: string } | {}
 > => {
   try {
     const cookies = await nextCookies()
-    const token = cookies.get("_medusa_jwt")?.value
+    const token = normalizeAuthToken(cookies.get(CUSTOMER_AUTH_COOKIE)?.value)
 
     if (!token) {
       return {}
@@ -50,19 +65,27 @@ export const getCacheOptions = async (
 }
 
 export const setAuthToken = async (token: string) => {
+  const normalized = normalizeAuthToken(token)
+
+  if (!normalized) {
+    return
+  }
+
   const cookies = await nextCookies()
-  cookies.set("_medusa_jwt", token, {
+  cookies.set(CUSTOMER_AUTH_COOKIE, normalized, {
     maxAge: 60 * 60 * 24 * 7,
     httpOnly: true,
     sameSite: "strict",
     secure: process.env.NODE_ENV === "production",
+    path: "/",
   })
 }
 
 export const removeAuthToken = async () => {
   const cookies = await nextCookies()
-  cookies.set("_medusa_jwt", "", {
+  cookies.set(CUSTOMER_AUTH_COOKIE, "", {
     maxAge: -1,
+    path: "/",
   })
 }
 

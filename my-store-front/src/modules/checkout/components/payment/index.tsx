@@ -9,6 +9,8 @@ import {
   paymentInfoMap,
 } from "@lib/constants"
 import { initiatePaymentSession } from "@lib/data/cart"
+import { useTranslations } from "@lib/context/locale-context"
+import type { Messages } from "@lib/i18n"
 import { CreditCard } from "@medusajs/icons"
 import { Button, Container, Text } from "@medusajs/ui"
 import CheckoutStep from "@modules/checkout/components/checkout-step"
@@ -18,22 +20,22 @@ import dynamic from "next/dynamic"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
 
-const formatPaymentError = (error: unknown) => {
+const formatPaymentError = (error: unknown, t: Messages) => {
   const raw = error instanceof Error ? error.message : String(error ?? "")
 
   if (/API_VALIDATION_ERROR|mobile_number|validation/i.test(raw)) {
-    return "Some checkout details are missing or invalid for this payment method. Please check your phone number and email, then try again."
+    return t.checkout.paymentInvalid
   }
 
   if (/Xendit responded with 4\d\d/i.test(raw)) {
-    return "The payment provider rejected the checkout details. Please review them and try again."
+    return t.checkout.paymentRejected
   }
 
   if (/fetch failed|ECONNRESET|timeout|abort|network/i.test(raw)) {
-    return "We could not reach the payment service. Please try again."
+    return t.checkout.paymentNotReachable
   }
 
-  return raw || "We could not start the payment session. Please try again."
+  return raw || t.checkout.paymentStartError
 }
 
 const StripeCardContainer = dynamic(
@@ -51,6 +53,7 @@ const Payment = ({
   cart: any
   availablePaymentMethods: any[]
 }) => {
+  const t = useTranslations()
   const activeSession = cart.payment_collection?.payment_sessions?.find(
     (paymentSession: any) => paymentSession.status === "pending"
   )
@@ -82,7 +85,7 @@ const Payment = ({
         provider_id: method,
       })
     } catch (error: unknown) {
-      setError(formatPaymentError(error))
+      setError(formatPaymentError(error, t))
     }
   }
 
@@ -135,7 +138,7 @@ const Payment = ({
         )
       }
     } catch (error: unknown) {
-      setError(formatPaymentError(error))
+      setError(formatPaymentError(error, t))
     } finally {
       setIsLoading(false)
     }
@@ -150,14 +153,14 @@ const Payment = ({
       <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
         <Text className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#5B7080]">
           <span className="h-1.5 w-1.5 rounded-full bg-[#DBA12C]" />
-          Payment method
+          {t.checkout.paymentMethod}
         </Text>
         <Text
           className="text-sm font-medium text-[#0F3B59]"
           data-testid="payment-method-summary"
         >
           {paidByGiftcard
-            ? "Gift card"
+            ? t.checkout.giftCardLabel
             : paymentInfoMap[activeSession?.provider_id]?.title ||
               activeSession?.provider_id}
         </Text>
@@ -166,7 +169,7 @@ const Payment = ({
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
           <Text className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#5B7080]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#DBA12C]" />
-            Payment details
+            {t.checkout.summaryPaymentDetails}
           </Text>
           <div
             className="flex items-center gap-2 text-sm text-[#5B7080]"
@@ -180,8 +183,8 @@ const Payment = ({
                 ? cardBrand
                                 : isMidtrans(selectedPaymentMethod) ||
                     isXendit(selectedPaymentMethod)
-                  ? "QRIS, e-wallet, virtual account"
-                  : "Another step will appear"
+                  ? t.checkout.paymentQrisNote
+                  : t.checkout.paymentAnotherStep
 }
             </Text>
           </div>
@@ -190,14 +193,14 @@ const Payment = ({
     </div>
   ) : (
     <Text className="text-sm text-[#5B7080]">
-      Complete delivery to unlock payment.
+      {t.checkout.completeDeliveryToUnlock}
     </Text>
   )
 
   return (
     <CheckoutStep
       step={3}
-      title="Payment"
+      title={t.checkout.payment}
       isOpen={isOpen}
       isCompleted={!!paymentReady}
       onEdit={paymentReady ? handleEdit : undefined}
@@ -209,10 +212,10 @@ const Payment = ({
           <div className="mb-4 flex flex-col">
             <span className="flex items-center gap-2 text-sm font-semibold text-[#0F3B59]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#DBA12C]" />
-              Payment options
+              {t.checkout.paymentOptions}
             </span>
             <span className="mt-1 text-sm text-[#5B7080]">
-              Choose how you would like to pay. All transactions are encrypted.
+              {t.checkout.paymentChoose}
             </span>
           </div>
         ) : null}
@@ -242,15 +245,13 @@ const Payment = ({
                     {selectedPaymentMethod === paymentMethod.id &&
                     isMidtrans(paymentMethod.id) ? (
                       <Text className="text-xs leading-5 text-[#5B7080]">
-                        You will complete payment in the secure Midtrans window
-                        after reviewing your order.
+                        {t.checkout.paymentMidtransNote}
                       </Text>
                     ) : null}
                     {selectedPaymentMethod === paymentMethod.id &&
                     isXendit(paymentMethod.id) ? (
                       <Text className="text-xs leading-5 text-[#5B7080]">
-                        Your order is created first, then you will be redirected
-                        to the secure Xendit invoice page to pay.
+                        {t.checkout.paymentXenditNote}
                       </Text>
                     ) : null}
                   </PaymentContainer>
@@ -263,13 +264,13 @@ const Payment = ({
         {paidByGiftcard && (
           <div className="rounded-xl border border-[#DBA12C]/30 bg-[#FDF3DE] px-4 py-4">
             <Text className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8A6414]">
-              Payment method
+              {t.checkout.paymentMethod}
             </Text>
             <Text
               className="mt-1 text-sm font-medium text-[#0F3B59]"
               data-testid="payment-method-summary"
             >
-              Gift card
+              {t.checkout.giftCardLabel}
             </Text>
           </div>
         )}
@@ -281,7 +282,7 @@ const Payment = ({
 
         <div className="mt-6 flex flex-col gap-3 small:flex-row small:items-center small:justify-between">
           <p className="text-xs text-[#5B7080]">
-            Your payment details are encrypted and processed securely.
+            {t.checkout.paymentSecureNote}
           </p>
           <Button
             size="large"
@@ -295,8 +296,8 @@ const Payment = ({
             data-testid="submit-payment-button"
           >
             {!activeSession && isStripeLike(selectedPaymentMethod)
-              ? "Enter card details"
-              : "Continue to review"}
+              ? t.checkout.enterCardDetails
+              : t.checkout.continueToReview}
             <span aria-hidden className="ml-2">
               &#8594;
             </span>

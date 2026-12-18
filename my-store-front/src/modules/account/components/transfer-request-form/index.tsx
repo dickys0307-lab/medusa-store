@@ -5,8 +5,10 @@ import { createTransferRequest } from "@lib/data/orders"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import Input from "@modules/common/components/input"
 import { useEffect, useState } from "react"
+import { format, useTranslations } from "@lib/context/locale-context"
 
 export default function TransferRequestForm() {
+  const t = useTranslations()
   const [showSuccess, setShowSuccess] = useState(false)
 
   const [state, formAction] = useActionState(createTransferRequest, {
@@ -24,13 +26,12 @@ export default function TransferRequestForm() {
   return (
     <div className="flex w-full flex-col gap-y-4">
       <div className="flex flex-col gap-1">
-        <span className="brand-eyebrow">Missing an order?</span>
+        <span className="brand-eyebrow">{t.account.missingOrder}</span>
         <h3 className="mt-1 text-xl font-semibold text-[#0F3B59]">
-          Order transfers
+          {t.account.orderTransfers}
         </h3>
         <p className="text-sm leading-6 text-[#5B7080]">
-          Can&apos;t find the order you are looking for? Connect an order to your
-          account with its order ID.
+          {t.account.orderTransfersHint}
         </p>
       </div>
 
@@ -39,13 +40,13 @@ export default function TransferRequestForm() {
         className="flex flex-col gap-3 small:flex-row small:items-end"
       >
         <div className="w-full small:max-w-xs">
-          <Input label="Order ID" name="order_id" required />
+          <Input label={t.account.orderId} name="order_id" required />
         </div>
         <SubmitButton
           variant="secondary"
           className="w-fit whitespace-nowrap !rounded-circle !border-[#0F3B59] !bg-white !text-[#0F3B59] !shadow-none hover:!bg-[#0F3B59] hover:!text-white"
         >
-          Request transfer
+          {t.account.requestTransfer}
         </SubmitButton>
       </form>
 
@@ -73,10 +74,14 @@ export default function TransferRequestForm() {
             </span>
             <div className="flex flex-col">
               <span className="text-sm font-semibold text-[#8A6414]">
-                Transfer for order {state.order?.id} requested
+                {format(t.account.transferRequested, {
+                  id: state.order?.id,
+                })}
               </span>
               <span className="text-xs text-[#8A6414]/80">
-                Transfer request email sent to {state.order?.email}
+                {format(t.account.transferEmailSent, {
+                  email: state.order?.email,
+                })}
               </span>
             </div>
           </div>
@@ -85,7 +90,7 @@ export default function TransferRequestForm() {
             onClick={() => setShowSuccess(false)}
             className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8A6414]"
           >
-            Dismiss
+            {t.account.dismiss}
           </button>
         </div>
       )}

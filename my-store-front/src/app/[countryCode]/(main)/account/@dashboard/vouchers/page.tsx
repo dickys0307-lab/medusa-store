@@ -4,10 +4,14 @@ import { notFound } from "next/navigation"
 import { retrieveCustomer } from "@lib/data/customer"
 import { getMyMembership } from "@lib/data/membership"
 import VoucherWallet from "@modules/membership/components/voucher-wallet"
+import { getServerTranslations } from "@lib/i18n/server"
 
-export const metadata: Metadata = {
-  title: "Voucher Saya",
-  description: "Dompet voucher VIP milikmu di Norda.",
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslations()
+  return {
+    title: t.account.metaVouchersTitle,
+    description: t.account.metaVouchersDescription,
+  }
 }
 
 export default async function VouchersPage() {

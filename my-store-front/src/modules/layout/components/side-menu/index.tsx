@@ -11,16 +11,22 @@ import LanguageSelect from "../language-select"
 import { HttpTypes } from "@medusajs/types"
 import { Locale } from "@lib/data/locales"
 import { BRAND_WARM_GRAY, STOREFRONT_NAME } from "@lib/brand"
+import { useTranslations } from "@lib/context/locale-context"
+import type { Messages } from "@lib/i18n"
 
-const SideMenuItems = {
-  Home: "/",
-  Collections: "/collections",
-  Membership: "/membership",
-  "About Us": "/about",
-  Blog: "/blog",
-  Account: "/account",
-  Cart: "/cart",
-}
+const SideMenuItems: {
+  labelKey: keyof Messages["nav"]
+  href: string
+  testId: string
+}[] = [
+  { labelKey: "home", href: "/", testId: "home-link" },
+  { labelKey: "collections", href: "/collections", testId: "collections-link" },
+  { labelKey: "membership", href: "/membership", testId: "membership-link" },
+  { labelKey: "about", href: "/about", testId: "about-us-link" },
+  { labelKey: "blog", href: "/blog", testId: "blog-link" },
+  { labelKey: "account", href: "/account", testId: "account-link" },
+  { labelKey: "cart", href: "/cart", testId: "cart-link" },
+]
 
 type SideMenuProps = {
   regions: HttpTypes.StoreRegion[] | null
@@ -31,6 +37,7 @@ type SideMenuProps = {
 const SideMenu = ({ regions, locales, currentLocale }: SideMenuProps) => {
   const countryToggleState = useToggleState()
   const languageToggleState = useToggleState()
+  const t = useTranslations()
 
   return (
     <div className="h-full">
@@ -43,7 +50,7 @@ const SideMenu = ({ regions, locales, currentLocale }: SideMenuProps) => {
                   data-testid="nav-menu-button"
                   className="relative h-full flex items-center transition-all ease-out duration-200 focus:outline-none hover:text-ui-fg-base"
                 >
-                  Menu
+                  {t.nav.menu}
                 </Popover.Button>
               </div>
 
@@ -77,18 +84,16 @@ const SideMenu = ({ regions, locales, currentLocale }: SideMenuProps) => {
                       </button>
                     </div>
                     <ul className="flex flex-col gap-6 items-start justify-start">
-                      {Object.entries(SideMenuItems).map(([name, href]) => {
+                      {SideMenuItems.map((item) => {
                         return (
-                          <li key={name}>
+                          <li key={item.href}>
                             <LocalizedClientLink
-                              href={href}
+                              href={item.href}
                               className="text-3xl leading-10 hover:text-ui-fg-disabled"
                               onClick={close}
-                              data-testid={`${name
-                                .toLowerCase()
-                                .replace(/\s+/g, "-")}-link`}
+                              data-testid={item.testId}
                             >
-                              {name}
+                              {t.nav[item.labelKey]}
                             </LocalizedClientLink>
                           </li>
                         )
@@ -133,8 +138,8 @@ const SideMenu = ({ regions, locales, currentLocale }: SideMenuProps) => {
                         />
                       </div>
                       <Text className="flex justify-between txt-compact-small">
-                        © {new Date().getFullYear()} {STOREFRONT_NAME}. All
-                        rights reserved.
+                        © {new Date().getFullYear()} {STOREFRONT_NAME}.{" "}
+                        {t.footer.rights}
                       </Text>
                     </div>
                   </div>

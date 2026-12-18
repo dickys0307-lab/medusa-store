@@ -12,26 +12,33 @@ import SideMenu from "@modules/layout/components/side-menu"
 import User from "@modules/common/icons/user"
 import CartIcon from "@modules/common/icons/cart"
 import { BRAND_GOLD, BRAND_NAVY, BRAND_WARM_GRAY, STOREFRONT_NAME } from "@lib/brand"
+import { getServerTranslations } from "@lib/i18n/server"
+import type { Messages } from "@lib/i18n"
 
-// Primary navigation, mirrored by the mobile side menu.
-export const NAV_LINKS: { label: string; href: string; highlight?: boolean }[] =
-  [
-    { label: "Home", href: "/" },
-    { label: "Collections", href: "/collections" },
-    { label: "Membership", href: "/membership", highlight: true },
-    { label: "About Us", href: "/about" },
-    { label: "Blog", href: "/blog" },
-  ]
+// Primary navigation, mirrored by the mobile side menu. Labels are resolved
+// from the active language dictionary at render time.
+export const NAV_LINKS: {
+  labelKey: keyof Messages["nav"]
+  href: string
+  highlight?: boolean
+}[] = [
+  { labelKey: "home", href: "/" },
+  { labelKey: "collections", href: "/collections" },
+  { labelKey: "membership", href: "/membership", highlight: true },
+  { labelKey: "about", href: "/about" },
+  { labelKey: "blog", href: "/blog" },
+]
 
 export default async function Nav() {
   // Guard every call so a slow/unreachable backend never crashes the header.
-  const [regions, locales, currentLocale, customer] = await Promise.all([
+  const [regions, locales, currentLocale, customer, { t }] = await Promise.all([
     listRegions()
       .then((regions: StoreRegion[]) => regions)
       .catch(() => [] as StoreRegion[]),
     listLocales().catch(() => null),
     getLocale().catch(() => null),
     retrieveCustomer().catch(() => null),
+    getServerTranslations(),
   ])
 
   return (
@@ -79,7 +86,7 @@ export default async function Nav() {
                       aria-hidden
                     />
                   )}
-                  {link.label}
+                  {t.nav[link.labelKey]}
                 </LocalizedClientLink>
               </li>
             ))}
@@ -96,7 +103,7 @@ export default async function Nav() {
               >
                 <User size="18" />
                 <span className="hidden small:inline">
-                  {customer.first_name || "Account"}
+                  {customer.first_name || t.nav.account}
                 </span>
               </LocalizedClientLink>
             ) : (
@@ -106,7 +113,7 @@ export default async function Nav() {
                 style={{ borderColor: BRAND_NAVY, color: BRAND_NAVY }}
                 data-testid="nav-login-link"
               >
-                Login
+                {t.nav.login}
               </LocalizedClientLink>
             )}
 
@@ -115,7 +122,7 @@ export default async function Nav() {
                 <LocalizedClientLink
                   className="inline-flex items-center text-black transition-colors hover:text-[#0F3B59]"
                   href="/cart"
-                  aria-label="Cart"
+                  aria-label={t.nav.cart}
                   data-testid="nav-cart-link"
                 >
                   <CartIcon size={20} />

@@ -2,6 +2,8 @@
 
 import { BRAND_NAVY, BRAND_SLATE, BRAND_WARM_GRAY } from "@lib/brand"
 import { CATALOG_SORT_OPTIONS, type CatalogSortKey } from "@lib/util/catalog"
+import { useTranslations } from "@lib/context/locale-context"
+import { format } from "@lib/i18n"
 
 import { SlidersIcon } from "./icons"
 
@@ -24,10 +26,22 @@ export default function CatalogSortBar({
   activeFilterCount: number
   onOpenFilters: () => void
 }) {
+  const t = useTranslations()
+  const sortLabels: Record<CatalogSortKey, string> = {
+    relevance: t.store.sortRelevance,
+    newest: t.store.sortNewest,
+    price_asc: t.store.sortPriceLow,
+    price_desc: t.store.sortPriceHigh,
+    name_asc: t.store.sortNameAsc,
+    sale: t.store.sortSale,
+  }
   const countLabel =
     resultCount === totalCount
-      ? `${resultCount} produk`
-      : `Menampilkan ${resultCount} dari ${totalCount} produk`
+      ? format(t.store.resultsCount, { count: resultCount })
+      : format(t.store.showingProducts, {
+          shown: resultCount,
+          total: totalCount,
+        })
 
   return (
     <div
@@ -42,7 +56,7 @@ export default function CatalogSortBar({
           style={{ borderColor: `${BRAND_NAVY}33`, color: BRAND_NAVY }}
         >
           <SlidersIcon size={14} />
-          Filter
+          {t.store.filters}
           {activeFilterCount > 0 && (
             <span
               className="inline-flex h-4 min-w-4 items-center justify-center rounded-circle px-1 text-[9px] font-bold text-white"
@@ -69,7 +83,7 @@ export default function CatalogSortBar({
                     : { backgroundColor: "#FFFFFF", borderColor: BRAND_WARM_GRAY, color: BRAND_NAVY }
                 }
               >
-                {option.shortLabel}
+                {sortLabels[option.value]}
               </button>
             )
           })}

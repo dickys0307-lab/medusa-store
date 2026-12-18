@@ -1,7 +1,10 @@
+"use client"
+
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
 
 import { BRAND_SLATE, BRAND_WARM_GRAY } from "@lib/brand"
+import { useTranslations } from "@lib/context/locale-context"
 
 type ShippingDetailsProps = {
   order: HttpTypes.StoreOrder
@@ -25,15 +28,16 @@ const Block = ({
 )
 
 const ShippingDetails = ({ order }: ShippingDetailsProps) => {
+  const t = useTranslations()
   return (
     <div>
-      <span className="brand-eyebrow">Delivery</span>
+      <span className="brand-eyebrow">{t.order.delivery}</span>
       <h2 className="mb-5 mt-1 text-xl font-semibold text-[#0F3B59]">
-        Shipping details
+        {t.order.shippingDetails}
       </h2>
 
       <div className="flex flex-col gap-4">
-        <Block title="Shipping address" testId="shipping-address-summary">
+        <Block title={t.order.shippingAddressLabel} testId="shipping-address-summary">
           <p className="font-semibold">
             {order.shipping_address?.first_name}{" "}
             {order.shipping_address?.last_name}
@@ -57,7 +61,7 @@ const ShippingDetails = ({ order }: ShippingDetailsProps) => {
           aria-hidden
         />
 
-        <Block title="Contact" testId="shipping-contact-summary">
+        <Block title={t.order.contactLabel} testId="shipping-contact-summary">
           <p style={{ color: BRAND_SLATE }}>
             {order.shipping_address?.phone || "—"}
           </p>
@@ -70,7 +74,7 @@ const ShippingDetails = ({ order }: ShippingDetailsProps) => {
           aria-hidden
         />
 
-        <Block title="Method" testId="shipping-method-summary">
+        <Block title={t.order.methodLabel} testId="shipping-method-summary">
           <p className="font-semibold">
             {order.shipping_methods?.[0]?.name}
           </p>

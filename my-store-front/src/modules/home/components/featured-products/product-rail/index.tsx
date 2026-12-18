@@ -4,6 +4,7 @@ import { HttpTypes } from "@medusajs/types"
 import InteractiveLink from "@modules/common/components/interactive-link"
 import ProductPreview from "@modules/products/components/product-preview"
 import { BRAND_GOLD } from "@lib/brand"
+import { getServerTranslations } from "@lib/i18n/server"
 
 export default async function ProductRail({
   collection,
@@ -12,6 +13,8 @@ export default async function ProductRail({
   collection: HttpTypes.StoreCollection
   region: HttpTypes.StoreRegion
 }) {
+  const { t } = await getServerTranslations()
+
   const {
     response: { products: pricedProducts },
   } = await listProducts({
@@ -39,7 +42,7 @@ export default async function ProductRail({
           <h2 className="text-2xl-semi text-black">{collection.title}</h2>
         </div>
         <InteractiveLink href={`/collections/${collection.handle}`}>
-          View all
+          {t.common.viewAll}
         </InteractiveLink>
       </div>
       <ul className="grid grid-cols-2 gap-x-4 gap-y-8 xsmall:grid-cols-3 small:grid-cols-4 medium:grid-cols-6">

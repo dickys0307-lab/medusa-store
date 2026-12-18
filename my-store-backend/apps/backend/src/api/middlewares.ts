@@ -95,5 +95,13 @@ export default defineMiddlewares({
       matcher: '/store/orders/:id/reviews',
       middlewares: [authenticate('customer', ['session', 'bearer'])],
     },
+    // Customer self-cancel: only the signed-in owner of an order that is still
+    // awaiting payment or being processed may cancel it. The route re-validates
+    // the live status before running the core cancel-order workflow.
+    {
+      method: ['POST'],
+      matcher: '/store/orders/:id/cancel',
+      middlewares: [authenticate('customer', ['session', 'bearer'])],
+    },
   ],
 })

@@ -4,15 +4,18 @@ import VipVoucherPicker from "@modules/checkout/components/vip-voucher-picker"
 import CartTotals from "@modules/common/components/cart-totals"
 import Divider from "@modules/common/components/divider"
 import { BRAND_CARD } from "@lib/brand"
+import { format } from "@lib/i18n"
+import { getServerTranslations } from "@lib/i18n/server"
 import type { StoreMembershipVoucher } from "@lib/data/membership"
 
-const CheckoutSummary = ({
+const CheckoutSummary = async ({
   cart,
   vipVouchers = [],
 }: {
   cart: any
   vipVouchers?: StoreMembershipVoucher[]
 }) => {
+  const { t } = await getServerTranslations()
   return (
     <aside className="relative">
       <div
@@ -24,14 +27,14 @@ const CheckoutSummary = ({
             <div>
               <span className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#5B7080]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#DBA12C]" />
-                Your order
+                {t.checkout.yourOrder}
               </span>
               <h2 className="mt-2 text-xl font-semibold text-[#0F3B59]">
-                Order summary
+                {t.checkout.orderSummary}
               </h2>
             </div>
             <span className="rounded-full bg-[#EAF1F7] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#0F3B59]">
-              {cart.items?.length ?? 0} item(s)
+              {format(t.checkout.itemCount, { count: cart.items?.length ?? 0 })}
             </span>
           </div>
 
@@ -52,7 +55,7 @@ const CheckoutSummary = ({
           <CartTotals totals={cart} />
 
           <p className="mt-5 text-center text-[11px] text-[#8AA0AE]">
-            Taxes and shipping are calculated at checkout.
+            {t.checkout.taxesShippingNote}
           </p>
         </div>
       </div>

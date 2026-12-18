@@ -104,3 +104,36 @@ export const rajaongkirMetadataFromAddress = (
 
   return metadata
 }
+
+/**
+ * Picks the saved address that should auto-fill checkout for a signed-in
+ * customer. Prefers the address flagged as the default shipping address, then
+ * falls back to the first saved address so an account with addresses but no
+ * explicit default still fills the form. Addresses that belong to the active
+ * region are preferred so a saved address from another country never silently
+ * overrides the cart's shipping region.
+ */
+export const resolveDefaultCustomerAddress = (
+  addresses: HttpTypes.StoreCustomerAddress[] | null | undefined,
+  regionCountryCodes?: Array<string | null | undefined>
+): HttpTypes.StoreCustomerAddress | undefined => {
+  if (!addresses || addresses.length === 0) {
+    return undefined
+  }
+
+  const codes = (regionCountryCodes ?? []).filter(
+    (code): code is string => typeof code === "string" && code.length > 0
+  )
+
+  const inRegion =
+    codes.length > 0
+      ? addresses.filter(
+          (address) =>
+            !!address.country_code && codes.includes(address.country_code)
+        )
+      : []
+
+  const pool = inRegion.length > 0 ? inRegion : addresses
+
+  return pool.find((address) => address.is_default_shipping) ?? pool[0]
+}

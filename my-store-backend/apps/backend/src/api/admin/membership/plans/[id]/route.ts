@@ -3,7 +3,7 @@ import { MedusaError } from "@medusajs/framework/utils"
 
 import { MEMBERSHIP_MODULE } from "../../../../../modules/membership"
 import MembershipModuleService from "../../../../../modules/membership/service"
-import { buildPlanRecord } from "../route"
+import { buildPlanRecord, resolveVoucherTemplates } from "../route"
 
 type PlanBody = {
   name?: string
@@ -12,6 +12,8 @@ type PlanBody = {
   duration_days?: number | string
   benefits?: unknown
   voucher_templates?: unknown
+  /** Promotion ids picked from the Promotions dashboard (new picker flow). */
+  voucher_promotion_ids?: unknown
   is_active?: boolean
   sort_order?: number | string
 }
@@ -31,13 +33,19 @@ export async function PATCH(req: MedusaRequest, res: MedusaResponse) {
   }
 
   const body = (req.body ?? {}) as PlanBody
+
+  const voucherTemplates = await resolveVoucherTemplates(req.scope, {
+    voucher_promotion_ids: body.voucher_promotion_ids,
+    voucher_templates: body.voucher_templates ?? existing.voucher_templates,
+  })
+
   const record = buildPlanRecord({
     name: body.name ?? existing.name,
     description: body.description ?? existing.description,
     price: body.price ?? existing.price,
     duration_days: body.duration_days ?? existing.duration_days,
     benefits: body.benefits ?? existing.benefits,
-    voucher_templates: body.voucher_templates ?? existing.voucher_templates,
+    voucher_templates: voucherTemplates,
     is_active: body.is_active ?? existing.is_active,
     sort_order: body.sort_order ?? existing.sort_order,
   })

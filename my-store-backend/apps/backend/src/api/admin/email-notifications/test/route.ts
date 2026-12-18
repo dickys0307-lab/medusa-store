@@ -1,15 +1,29 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 
+import { DISPUTE_MODULE } from "../../../../modules/dispute"
+import DisputeModuleService from "../../../../modules/dispute/service"
+import { notifyDisputeUpdate } from "../../../../modules/email-notification/notifier"
+import type { DisputeEmailStage } from "../../../../modules/email-notification/templates"
 import {
+  notifyOrderCanceled,
+  notifyOrderCompleted,
   notifyOrderPlaced,
   notifyOrderShipped,
   notifyPaymentCaptured,
   notifyRefundProcessed,
   notifyReturnProcessed,
-  runAbandonedCartReminder,
   sendSampleNotification,
 } from "../../../../modules/email-notification/notifier"
+
+/** Maps a dispute test trigger to the internal dispute stage it renders. */
+const DISPUTE_TRIGGER_STAGE: Record<string, DisputeEmailStage> = {
+  dispute_submitted: "submitted",
+  dispute_under_review: "under_review",
+  dispute_approved: "approved",
+  dispute_rejected: "rejected",
+  dispute_received: "received",
+}
 
 type TestBody = {
   /** Optional explicit type. Inferred from the provided id when omitted. */
@@ -18,24 +32,29 @@ type TestBody = {
     | "order_placed"
     | "payment_captured"
     | "order_shipped"
+    | "order_canceled"
+    | "order_completed"
     | "return_processed"
     | "refund_processed"
-    | "abandoned_cart"
+    | "dispute_submitted"
+    | "dispute_under_review"
+    | "dispute_approved"
+    | "dispute_rejected"
+    | "dispute_received"
   /** Override the destination address (e.g. send to yourself when demoing). */
   to?: string
   order_id?: string
   payment_id?: string
-  cart_id?: string
+  /** Used by the dispute stage tests (e.g. `dis_01H...`). */
+  dispute_id?: string
   /** Used by the "order shipped" test (optional - resi may not exist yet). */
   fulfillment_id?: string
   /** Used by the "return processed" test (optional). */
   return_id?: string
   /** Return stage used by the "return processed" test. Defaults to "requested". */
   stage?: "requested" | "received"
-  /** Bypass idempotency guards + the abandoned-cart delay. Defaults to true. */
+  /** Bypass the idempotency guards. Defaults to true. */
   force?: boolean
-  /** Override the abandoned-cart threshold (minutes). */
-  delay_minutes?: number
 }
 
 /**
@@ -45,11 +64,11 @@ type TestBody = {
  * from the Admin dashboard. Behaviour is inferred from the provided ids:
  *   - order_id     -> re-send the "order placed" email
  *   - payment_id   -> re-send the "payment captured" email
- *   - cart_id      -> send the abandoned-cart reminder for that cart
  *   - (or nothing) -> send a sample email to verify SMTP + template
  *
  * An explicit `type` can also be provided for the lifecycle emails that share
- * ids: `order_shipped`, `return_processed` and `refund_processed`.
+ * ids: `order_shipped`, `order_canceled`, `order_completed`,
+ * `return_processed` and `refund_processed`.
  */
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const body = (req.body ?? {}) as TestBody
@@ -58,9 +77,59 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 
   const orderId = body.order_id?.trim()
   const paymentId = body.payment_id?.trim()
-  const cartId = body.cart_id?.trim()
+  const disputeId = body.dispute_id?.trim()
   const fulfillmentId = body.fulfillment_id?.trim()
   const returnId = body.return_id?.trim()
+
+  if (body.type && body.type in DISPUTE_TRIGGER_STAGE) {
+    if (!disputeId) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "dispute_id wajib diisi untuk menguji notifikasi pengajuan retur/komplain."
+      )
+    }
+
+    const service = req.scope.resolve<DisputeModuleService>(DISPUTE_MODULE)
+    let dispute
+    try {
+      dispute = await service.retrieveOrderDispute(disputeId)
+    } catch {
+      dispute = null
+    }
+
+    if (!dispute) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        "Pengajuan retur/komplain tidak ditemukan."
+      )
+    }
+
+    const result = await notifyDisputeUpdate(
+      req.scope,
+      {
+        order_id: String(dispute.order_id),
+        dispute_id: disputeId,
+        stage: DISPUTE_TRIGGER_STAGE[body.type],
+        type: String(dispute.type),
+        resolution: (dispute.resolution as string | null) ?? null,
+        is_cod: Boolean(dispute.is_cod),
+        reason_detail: (dispute.reason_detail as string | null) ?? null,
+        admin_note: (dispute.admin_note as string | null) ?? null,
+        rejection_reason: (dispute.rejection_reason as string | null) ?? null,
+        refund_amount: (dispute.refund_amount as number | null) ?? null,
+        refund_method: (dispute.refund_method as string | null) ?? null,
+        refund_bank_name: (dispute.refund_bank_name as string | null) ?? null,
+        refund_account_number:
+          (dispute.refund_account_number as string | null) ?? null,
+        refund_account_holder:
+          (dispute.refund_account_holder as string | null) ?? null,
+        currency_code: String(dispute.currency_code ?? "idr"),
+      },
+      { force, overrideTo: to }
+    )
+    res.json({ type: body.type, dispute_id: disputeId, ...result })
+    return
+  }
 
   if (body.type === "order_shipped") {
     if (!orderId) {
@@ -80,6 +149,36 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       fulfillment_id: fulfillmentId ?? null,
       ...result,
     })
+    return
+  }
+
+  if (body.type === "order_canceled") {
+    if (!orderId) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "order_id wajib diisi untuk menguji notifikasi pembatalan."
+      )
+    }
+    const result = await notifyOrderCanceled(req.scope, orderId, {
+      force,
+      overrideTo: to,
+    })
+    res.json({ type: "order_canceled", order_id: orderId, ...result })
+    return
+  }
+
+  if (body.type === "order_completed") {
+    if (!orderId) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "order_id wajib diisi untuk menguji notifikasi pesanan selesai."
+      )
+    }
+    const result = await notifyOrderCompleted(req.scope, orderId, {
+      force,
+      overrideTo: to,
+    })
+    res.json({ type: "order_completed", order_id: orderId, ...result })
     return
   }
 
@@ -143,20 +242,6 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       overrideTo: to,
     })
     res.json({ type: "payment_captured", payment_id: paymentId, ...result })
-    return
-  }
-
-  if (cartId || body.type === "abandoned_cart") {
-    const result = await runAbandonedCartReminder(req.scope, {
-      cartId,
-      force,
-      overrideTo: to,
-      delayMinutes:
-        typeof body.delay_minutes === "number" && Number.isFinite(body.delay_minutes)
-          ? body.delay_minutes
-          : undefined,
-    })
-    res.json({ type: "abandoned_cart", cart_id: cartId ?? null, ...result })
     return
   }
 

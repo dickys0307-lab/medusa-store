@@ -16,6 +16,17 @@ export default function medusaError(error: any): never {
     // The request was made but no response was received
     throw new Error("No response received: " + error.request)
   } else {
+    // Medusa JS SDK / fetch errors (FetchError) expose status/message/body.
+    const status = error?.status ?? error?.statusCode
+    const bodyMessage =
+      (typeof error?.body === "object" ? error?.body?.message : undefined) ||
+      error?.message
+    if (status || bodyMessage) {
+      const message = String(bodyMessage || "Request failed")
+      console.error("Medusa request error:", status ?? "", message)
+      throw new Error(message.charAt(0).toUpperCase() + message.slice(1))
+    }
+
     // Something happened in setting up the request that triggered an Error
     throw new Error("Error setting up the request: " + error.message)
   }

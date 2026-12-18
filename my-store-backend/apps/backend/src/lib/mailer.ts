@@ -214,7 +214,16 @@ const describeSmtpError = (error: any): string => {
   const code = error?.code ? `${error.code}` : ""
   const response = error?.response ? `${error.response}` : ""
   const detail = [code, response].filter(Boolean).join(" | ")
-  return detail ? `${base} (${detail})` : base
+  const message = detail ? `${base} (${detail})` : base
+
+  // Gmail rejects weak/revoked credentials with 535 BadCredentials. Surface an
+  // explicit, actionable hint instead of leaving the operator with the raw SMTP
+  // text - this is by far the most common local setup failure.
+  if (/535|BadCredentials|Username and Password not accepted/i.test(message)) {
+    return `${message} — Periksa EMAIL_USER & EMAIL_PASS: gunakan Google App Password 16 karakter (wajib 2FA aktif) dari https://myaccount.google.com/apppasswords, isi tanpa spasi, lalu simpan ulang .env.`
+  }
+
+  return message
 }
 
 /**
@@ -389,7 +398,7 @@ export type SendHtmlEmailResult = {
 
 /**
  * Prints a compact, human-readable copy of an outbound notification to the
- * backend terminal so the order/payment/abandoned-cart flows can still be
+ * backend terminal so the order/payment/refund/return flows can still be
  * verified locally when SMTP is unavailable (mirrors the OTP fallback).
  */
 const logEmailFallback = (

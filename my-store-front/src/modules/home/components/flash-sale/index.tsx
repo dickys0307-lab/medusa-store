@@ -7,6 +7,7 @@ import { listProducts } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
 import { normalizeRibbonType } from "@lib/util/ribbon"
 import { BRAND_GOLD, BRAND_NAVY, BRAND_WARM_GRAY } from "@lib/brand"
+import { getServerTranslations } from "@lib/i18n/server"
 import FlashSaleCountdown from "./countdown"
 import FlashSaleTrack from "./track"
 
@@ -37,6 +38,8 @@ export default async function FlashSaleSection({
 }: {
   countryCode: string
 }) {
+  const { t } = await getServerTranslations()
+
   let region: HttpTypes.StoreRegion | null = null
   try {
     region = (await getRegion(countryCode)) ?? null
@@ -126,7 +129,7 @@ export default async function FlashSaleSection({
                 <LightningIcon />
               </span>
               <h2 className="text-base font-semibold tracking-tight text-white small:text-lg">
-                Flash Sale
+                {t.home.flashSale}
               </h2>
             </div>
 
@@ -137,7 +140,7 @@ export default async function FlashSaleSection({
                 className="inline-flex h-9 items-center gap-2 rounded-circle px-4 text-[10px] font-semibold uppercase tracking-[0.16em] transition-all duration-300 hover:-translate-y-0.5"
                 style={{ backgroundColor: BRAND_GOLD, color: BRAND_NAVY }}
               >
-                Shop all deals
+                {t.home.shopAllDeals}
               </LocalizedClientLink>
             </div>
           </div>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 
 import { BRAND_NAVY, BRAND_WARM_GRAY } from "@lib/brand"
+import { useTranslations } from "@lib/context/locale-context"
 
 import { CloseIcon, SearchIcon } from "./icons"
 
@@ -14,13 +15,15 @@ export default function CatalogSearchBar({
   value,
   onSearch,
   pending,
-  placeholder = "Cari produk, kategori, atau koleksi",
+  placeholder,
 }: {
   value: string
   onSearch: (value: string) => void
   pending: boolean
   placeholder?: string
 }) {
+  const t = useTranslations()
+  const resolvedPlaceholder = placeholder ?? t.store.searchLong
   const [draft, setDraft] = useState(value)
 
   // Keep the field in sync when the query is changed elsewhere (e.g. reset).
@@ -61,8 +64,8 @@ export default function CatalogSearchBar({
         type="search"
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
-        placeholder={placeholder}
-        aria-label="Cari produk"
+        placeholder={resolvedPlaceholder}
+        aria-label={t.common.searchProducts}
         className="h-12 w-full rounded-circle border bg-white pl-11 pr-24 text-sm text-black outline-none transition-colors placeholder:text-black/35 focus:border-[#0F3B59] focus:ring-4 focus:ring-[#0F3B59]/10"
         style={{ borderColor: BRAND_WARM_GRAY }}
       />
@@ -78,7 +81,7 @@ export default function CatalogSearchBar({
         <button
           type="button"
           onClick={handleClear}
-          aria-label="Hapus kata kunci"
+          aria-label={t.store.clearKeyword}
           className="absolute right-3 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-circle transition-colors hover:bg-[#0F3B59] hover:text-white"
           style={{ color: BRAND_NAVY }}
         >

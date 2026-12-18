@@ -10,6 +10,7 @@ import LineItemPrice from "@modules/common/components/line-item-price"
 import LineItemUnitPrice from "@modules/common/components/line-item-unit-price"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import Thumbnail from "@modules/products/components/thumbnail"
+import { useTranslations } from "@lib/context/locale-context"
 import { useCallback, useEffect, useState, useTransition } from "react"
 
 type ItemProps = {
@@ -21,6 +22,7 @@ type ItemProps = {
 const MAX_QTY_FALLBACK = 10
 
 const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
+  const t = useTranslations()
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   // Optimistic quantity so the +/- buttons feel instant (sat-set).
@@ -163,7 +165,7 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
             >
               <button
                 type="button"
-                aria-label="Decrease quantity"
+                aria-label={t.cart.decreaseQuantity}
                 onClick={() => changeQuantity(quantity - 1)}
                 disabled={isPending || quantity <= 1}
                 data-testid="product-decrease-button"
@@ -180,7 +182,7 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
               </span>
               <button
                 type="button"
-                aria-label="Increase quantity"
+                aria-label={t.cart.increaseQuantity}
                 onClick={() => changeQuantity(quantity + 1)}
                 disabled={isPending || quantity >= maxQuantity}
                 data-testid="product-increase-button"
@@ -190,13 +192,13 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
               </button>
             </div>
             <DeleteButton id={item.id} data-testid="product-delete-button">
-              Remove
+              {t.cart.remove}
             </DeleteButton>
           </div>
 
           <div className="hidden text-right sm:block">
             <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8AA0AE]">
-              Unit price
+              {t.cart.unitPrice}
             </span>
             <LineItemUnitPrice
               item={item}

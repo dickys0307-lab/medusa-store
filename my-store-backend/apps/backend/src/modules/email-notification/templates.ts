@@ -10,10 +10,11 @@ export const NOTIFICATION_TYPES = [
   "order_placed",
   "payment_captured",
   "order_shipped",
+  "order_canceled",
+  "order_completed",
   "return_processed",
   "refund_processed",
   "dispute_update",
-  "abandoned_cart",
   "sample",
 ] as const
 
@@ -458,6 +459,162 @@ export const renderOrderShippedEmail = (
 }
 
 /* -------------------------------------------------------------------------- */
+/* 3b. Order canceled                                                           */
+/* -------------------------------------------------------------------------- */
+
+export type OrderCanceledEmailInput = {
+  customer_name?: string | null
+  order_id: string
+  order_display_id?: string | number | null
+  items: OrderLineItem[]
+  total?: number | null
+  reason?: string | null
+  currency_code?: string | null
+  orders_url: string
+}
+
+export const renderOrderCanceledEmail = (
+  input: OrderCanceledEmailInput
+): RenderedEmail => {
+  const orderNumber = `#${input.order_display_id ?? input.order_id}`
+  const currency = input.currency_code ?? "idr"
+  const reason = (input.reason ?? "").trim()
+
+  const subject = `Pesanan ${orderNumber} telah dibatalkan`
+
+  const contentHtml = `
+    <p style="margin:18px 0 0;">${renderStatusPill("Dibatalkan", BRAND.subtle)}</p>
+    ${paragraph(
+      "Pesanan Anda telah kami batalkan. Bila pembayaran sudah dilakukan, dana akan dikembalikan ke metode pembayaran asal sesuai kebijakan penyedia pembayaran."
+    )}
+    ${reason ? paragraph(`<strong>Alasan pembatalan:</strong> ${escapeHtml(reason)}`) : ""}
+    ${input.items.length ? renderItemRows(input.items, currency) : ""}
+    ${
+      typeof input.total === "number"
+        ? renderSummaryRows([
+            {
+              label: "Total Pesanan",
+              value: escapeHtml(formatAmount(input.total, currency)),
+              strong: true,
+            },
+          ])
+        : ""
+    }
+    ${renderButton("Lihat Pesanan Saya", input.orders_url)}`
+
+  const text = [
+    greeting(input.customer_name),
+    "",
+    `Pesanan ${orderNumber} telah dibatalkan.`,
+    reason ? `Alasan pembatalan: ${reason}` : "",
+    "",
+    ...input.items.map(
+      (item) =>
+        `- ${item.title}${item.variant_title ? ` (${item.variant_title})` : ""} x${item.quantity}`
+    ),
+    typeof input.total === "number" ? `Total: ${formatAmount(input.total, currency)}` : "",
+    "",
+    `Lihat pesanan: ${input.orders_url}`,
+  ]
+    .filter(Boolean)
+    .join("\n")
+
+  return {
+    subject,
+    text,
+    html: renderLayout({
+      preheader: `Pesanan ${orderNumber} telah dibatalkan.`,
+      heading: "Pesanan Anda dibatalkan",
+      intro:
+        paragraph(greeting(input.customer_name)) +
+        paragraph(
+          `Pesanan <strong>${escapeHtml(orderNumber)}</strong> telah dibatalkan.`
+        ),
+      contentHtml,
+    }),
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* 3c. Order completed                                                          */
+/* -------------------------------------------------------------------------- */
+
+export type OrderCompletedEmailInput = {
+  customer_name?: string | null
+  order_id: string
+  order_display_id?: string | number | null
+  items: OrderLineItem[]
+  total?: number | null
+  currency_code?: string | null
+  review_url?: string | null
+  orders_url: string
+}
+
+export const renderOrderCompletedEmail = (
+  input: OrderCompletedEmailInput
+): RenderedEmail => {
+  const orderNumber = `#${input.order_display_id ?? input.order_id}`
+  const currency = input.currency_code ?? "idr"
+
+  const subject = `Pesanan ${orderNumber} telah selesai — terima kasih!`
+
+  const contentHtml = `
+    <p style="margin:18px 0 0;">${renderStatusPill("Selesai", BRAND.success)}</p>
+    ${paragraph(
+      "Pesanan Anda telah selesai. Terima kasih telah berbelanja di Norda — kami harap Anda puas dengan produknya."
+    )}
+    ${input.items.length ? renderItemRows(input.items, currency) : ""}
+    ${
+      typeof input.total === "number"
+        ? renderSummaryRows([
+            {
+              label: "Total Pesanan",
+              value: escapeHtml(formatAmount(input.total, currency)),
+              strong: true,
+            },
+          ])
+        : ""
+    }
+    ${paragraph(
+      "Bagikan pengalaman Anda dengan menulis ulasan untuk produk yang Anda beli."
+    )}
+    ${input.review_url ? renderButton("Tulis Ulasan", input.review_url) : ""}
+    ${renderButton("Lihat Pesanan Saya", input.orders_url)}`
+
+  const text = [
+    greeting(input.customer_name),
+    "",
+    `Pesanan ${orderNumber} telah selesai. Terima kasih telah berbelanja di Norda!`,
+    "",
+    ...input.items.map(
+      (item) =>
+        `- ${item.title}${item.variant_title ? ` (${item.variant_title})` : ""} x${item.quantity}`
+    ),
+    typeof input.total === "number" ? `Total: ${formatAmount(input.total, currency)}` : "",
+    "",
+    input.review_url ? `Tulis ulasan: ${input.review_url}` : "",
+    `Lihat pesanan: ${input.orders_url}`,
+  ]
+    .filter(Boolean)
+    .join("\n")
+
+  return {
+    subject,
+    text,
+    html: renderLayout({
+      preheader: `Pesanan ${orderNumber} telah selesai.`,
+      heading: "Pesanan Anda telah selesai",
+      intro:
+        paragraph(greeting(input.customer_name)) +
+        paragraph(
+          `Pesanan <strong>${escapeHtml(orderNumber)}</strong> telah selesai kami proses.`
+        ),
+      contentHtml,
+    }),
+  }
+}
+
+/* -------------------------------------------------------------------------- */
 /* 4. Return processed (requested / received / canceled)                        */
 /* -------------------------------------------------------------------------- */
 
@@ -761,6 +918,9 @@ export type DisputeUpdateEmailInput = {
   rejection_reason?: string | null
   refund_amount?: number | null
   refund_method?: string | null
+  refund_bank_name?: string | null
+  refund_account_number?: string | null
+  refund_account_holder?: string | null
   currency_code?: string | null
   orders_url: string
 }
@@ -796,6 +956,18 @@ export const renderDisputeUpdateEmail = (
     })
     if (method) {
       rows.push({ label: "Metode Pengembalian", value: escapeHtml(method) })
+    }
+    const bankName = (input.refund_bank_name ?? "").trim()
+    const accountNumber = (input.refund_account_number ?? "").trim()
+    const accountHolder = (input.refund_account_holder ?? "").trim()
+    if (bankName) {
+      rows.push({ label: "Bank Tujuan", value: escapeHtml(bankName) })
+    }
+    if (accountNumber) {
+      rows.push({ label: "Nomor Rekening", value: escapeHtml(accountNumber), strong: true })
+    }
+    if (accountHolder) {
+      rows.push({ label: "Atas Nama", value: escapeHtml(accountHolder) })
     }
   }
 
@@ -860,67 +1032,6 @@ export const renderDisputeUpdateEmail = (
 }
 
 /* -------------------------------------------------------------------------- */
-/* 7. Abandoned cart reminder                                                  */
-/* -------------------------------------------------------------------------- */
-
-export type AbandonedCartEmailInput = {
-  customer_name?: string | null
-  items: OrderLineItem[]
-  subtotal: number
-  currency_code?: string | null
-  cart_url: string
-}
-
-export const renderAbandonedCartEmail = (
-  input: AbandonedCartEmailInput
-): RenderedEmail => {
-  const currency = input.currency_code ?? "idr"
-  const subject = "Produk di keranjang Anda masih menunggu"
-
-  const contentHtml = `
-    <p style="margin:18px 0 0;">${renderStatusPill("Belum Checkout", BRAND.warning)}</p>
-    ${renderItemRows(input.items, currency)}
-    ${renderSummaryRows([
-      { label: "Subtotal Keranjang", value: escapeHtml(formatAmount(input.subtotal, currency)), strong: true },
-    ])}
-    <p style="margin:18px 0 0;font-family:${FONT};font-size:14px;line-height:1.65;color:${BRAND.subtle};">
-      Stok produk favorit cepat habis. Selesaikan pesanan Anda sekarang sebelum kehabisan.
-    </p>
-    ${renderButton("Lanjutkan Checkout", input.cart_url)}`
-
-  const text = [
-    greeting(input.customer_name),
-    "",
-    "Produk di keranjang Anda masih menunggu. Lanjutkan checkout sebelum kehabisan.",
-    "",
-    ...input.items.map(
-      (item) =>
-        `- ${item.title}${item.variant_title ? ` (${item.variant_title})` : ""} x${item.quantity} = ${formatAmount(
-          item.total || item.unit_price * item.quantity,
-          currency
-        )}`
-    ),
-    "",
-    `Subtotal: ${formatAmount(input.subtotal, currency)}`,
-    "",
-    `Lanjutkan checkout: ${input.cart_url}`,
-  ].join("\n")
-
-  return {
-    subject,
-    text,
-    html: renderLayout({
-      preheader: "Keranjang Anda belum diselesaikan.",
-      heading: "Keranjang Anda masih menunggu",
-      intro:
-        paragraph(greeting(input.customer_name)) +
-        paragraph("Sepertinya Anda belum menyelesaikan pesanan. Kami simpan produk pilihan Anda."),
-      contentHtml,
-    }),
-  }
-}
-
-/* -------------------------------------------------------------------------- */
 /* 8. Sample / test email                                                      */
 /* -------------------------------------------------------------------------- */
 
@@ -955,6 +1066,87 @@ export const renderSampleEmail = (input: {
       preheader: "Uji coba konfigurasi email Norda.",
       heading: "Konfigurasi email Norda berfungsi",
       intro: paragraph(`Email uji coba berhasil diproses ke <strong>${escapeHtml(input.to)}</strong>.`),
+      contentHtml,
+    }),
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* 9. Admin-created custom template                                            */
+/* -------------------------------------------------------------------------- */
+
+/** The placeholders an admin can use inside a custom subject/body. */
+export const CUSTOM_TEMPLATE_PLACEHOLDERS = [
+  "customer_name",
+  "order_number",
+  "order_id",
+  "order_display_id",
+  "status",
+  "total",
+  "subtotal",
+  "currency",
+  "items",
+  "tracking_number",
+  "courier",
+  "courier_name",
+  "refund_amount",
+  "bank_name",
+  "account_number",
+  "account_holder",
+  "rejection_reason",
+  "storefront_url",
+  "date",
+] as const
+
+const PLACEHOLDER_PATTERN = /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g
+
+export type CustomTemplateRecord = {
+  name?: string | null
+  subject: string
+  body: string
+}
+
+/** Replaces `{{token}}` with the matching context value; unknown tokens are dropped. */
+const substitutePlaceholders = (
+  template: string,
+  context: Record<string, string>
+): string =>
+  template.replace(PLACEHOLDER_PATTERN, (_match, token: string) => {
+    const value = context[token.toLowerCase()]
+    return value === undefined ? "" : value
+  })
+
+/**
+ * Renders an admin-created template. The body is treated as plain text (any
+ * HTML is escaped) where blank lines become paragraphs and single newlines
+ * become `<br />`, then wrapped in the standard Norda layout.
+ */
+export const renderCustomEmail = (
+  template: CustomTemplateRecord,
+  context: Record<string, string>
+): RenderedEmail => {
+  const subject =
+    substitutePlaceholders(template.subject ?? "", context).trim() || "Notifikasi Norda"
+  const substitutedBody = substitutePlaceholders(template.body ?? "", context)
+
+  const contentHtml = escapeHtml(substitutedBody)
+    .split(/\n{2,}/)
+    .map(
+      (block) =>
+        `<p style="margin:0 0 12px;font-family:${FONT};font-size:15px;line-height:1.65;color:${BRAND.ink};">${block.replace(
+          /\n/g,
+          "<br />"
+        )}</p>`
+    )
+    .join("")
+
+  return {
+    subject,
+    text: substitutedBody,
+    html: renderLayout({
+      preheader: subject,
+      heading: template.name?.trim() || subject,
+      intro: "",
       contentHtml,
     }),
   }

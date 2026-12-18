@@ -4,6 +4,7 @@ import React, { useEffect, useState, useActionState, useTransition } from "react
 import { PencilSquare as Edit, Trash, Star } from "@medusajs/icons"
 import { Button, Heading, Text, clx } from "@medusajs/ui"
 
+import { useTranslations } from "@lib/context/locale-context"
 import useToggleState from "@lib/hooks/use-toggle-state"
 import CountrySelect from "@modules/checkout/components/country-select"
 import Input from "@modules/common/components/input"
@@ -29,6 +30,7 @@ const EditAddress: React.FC<EditAddressProps> = ({
   address,
   isActive = false,
 }) => {
+  const t = useTranslations()
   const [removing, setRemoving] = useState(false)
   const [successState, setSuccessState] = useState(false)
   const [isSettingDefault, startSetDefault] = useTransition()
@@ -103,7 +105,9 @@ const EditAddress: React.FC<EditAddressProps> = ({
               {address.first_name} {address.last_name}
             </Heading>
             {address.is_default_shipping && (
-              <span className="brand-badge-gold shrink-0">Default</span>
+              <span className="brand-badge-gold shrink-0">
+                {t.checkout.pickerDefault}
+              </span>
             )}
           </div>
           <Text className="mt-2 flex flex-col text-left text-sm leading-6 text-[#5B7080]">
@@ -124,7 +128,7 @@ const EditAddress: React.FC<EditAddressProps> = ({
             data-testid="address-edit-button"
           >
             <Edit />
-            Edit
+            {t.common.edit}
           </button>
           {!address.is_default_shipping && (
             <button
@@ -134,7 +138,7 @@ const EditAddress: React.FC<EditAddressProps> = ({
               data-testid="address-set-default-button"
             >
               {isSettingDefault ? <Spinner /> : <Star />}
-              Jadikan Utama
+              {t.account.setAsPrimary}
             </button>
           )}
           <button
@@ -144,14 +148,14 @@ const EditAddress: React.FC<EditAddressProps> = ({
             data-testid="address-delete-button"
           >
             {removing ? <Spinner /> : <Trash />}
-            Remove
+            {t.common.remove}
           </button>
         </div>
       </div>
 
       <Modal isOpen={state} close={close} data-testid="edit-address-modal">
         <Modal.Title>
-          <Heading className="mb-2">Edit address</Heading>
+          <Heading className="mb-2">{t.checkout.editAddress}</Heading>
         </Modal.Title>
         <form action={formAction}>
           <input type="hidden" name="addressId" value={address.id} />
@@ -159,7 +163,7 @@ const EditAddress: React.FC<EditAddressProps> = ({
             <div className="grid grid-cols-1 gap-y-2">
               <div className="grid grid-cols-2 gap-x-2">
                 <Input
-                  label="First name"
+                  label={t.account.firstName}
                   name="first_name"
                   required
                   autoComplete="given-name"
@@ -167,7 +171,7 @@ const EditAddress: React.FC<EditAddressProps> = ({
                   data-testid="first-name-input"
                 />
                 <Input
-                  label="Last name"
+                  label={t.account.lastName}
                   name="last_name"
                   required
                   autoComplete="family-name"
@@ -176,14 +180,14 @@ const EditAddress: React.FC<EditAddressProps> = ({
                 />
               </div>
               <Input
-                label="Label alamat (Rumah / Kantor)"
+                label={t.checkout.pickerAddressNameLabel}
                 name="address_name"
                 autoComplete="off"
                 defaultValue={address.address_name || undefined}
                 data-testid="address-name-input"
               />
               <Input
-                label="Address"
+                label={t.checkout.address}
                 name="address_1"
                 required
                 autoComplete="address-line1"
@@ -216,7 +220,7 @@ const EditAddress: React.FC<EditAddressProps> = ({
                 data-testid="country-select"
               />
               <Input
-                label="Phone"
+                label={t.account.phone}
                 name="phone"
                 autoComplete="phone"
                 defaultValue={address.phone || undefined}
@@ -238,9 +242,11 @@ const EditAddress: React.FC<EditAddressProps> = ({
                 className="h-10"
                 data-testid="cancel-button"
               >
-                Cancel
+                {t.common.cancel}
               </Button>
-              <SubmitButton data-testid="save-button">Save</SubmitButton>
+              <SubmitButton data-testid="save-button">
+                {t.common.save}
+              </SubmitButton>
             </div>
           </Modal.Footer>
         </form>

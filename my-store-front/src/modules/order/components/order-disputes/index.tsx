@@ -5,6 +5,7 @@ import { clx } from "@medusajs/ui"
 import { useEffect, useState } from "react"
 
 import { listOrderDisputes } from "@lib/data/disputes"
+import { format, useTranslations } from "@lib/context/locale-context"
 import { convertToLocale } from "@lib/util/money"
 import {
   DISPUTE_STATUS_LABEL,
@@ -83,37 +84,41 @@ const DisputeStatusPill = ({ status }: { status: OrderDispute["status"] }) => (
   </span>
 )
 
-const EvidenceThumbs = ({ evidence }: { evidence: DisputeEvidence[] }) => (
-  <div className="mt-3 flex flex-wrap gap-2">
-    {evidence.map((entry, index) => {
-      const url = resolveEvidenceUrl(entry.url)
-      const isVideo = entry.kind === "video" || /\.(mp4|mov|webm)$/i.test(entry.url)
-      return (
-        <a
-          key={`${entry.url}-${index}`}
-          href={url}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="h-16 w-16 overflow-hidden rounded-lg border border-[#E2E8F0] bg-[#F8FAFC]"
-          data-testid="dispute-evidence-thumb"
-        >
-          {isVideo ? (
-            <span className="flex h-full w-full items-center justify-center text-[10px] font-semibold uppercase tracking-[0.1em] text-[#5B7080]">
-              Video
-            </span>
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={url}
-              alt={entry.filename ?? "Bukti"}
-              className="h-full w-full object-cover"
-            />
-          )}
-        </a>
-      )
-    })}
-  </div>
-)
+const EvidenceThumbs = ({ evidence }: { evidence: DisputeEvidence[] }) => {
+  const t = useTranslations()
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      {evidence.map((entry, index) => {
+        const url = resolveEvidenceUrl(entry.url)
+        const isVideo =
+          entry.kind === "video" || /\.(mp4|mov|webm)$/i.test(entry.url)
+        return (
+          <a
+            key={`${entry.url}-${index}`}
+            href={url}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="h-16 w-16 overflow-hidden rounded-lg border border-[#E2E8F0] bg-[#F8FAFC]"
+            data-testid="dispute-evidence-thumb"
+          >
+            {isVideo ? (
+              <span className="flex h-full w-full items-center justify-center text-[10px] font-semibold uppercase tracking-[0.1em] text-[#5B7080]">
+                {t.order.videoLabel}
+              </span>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={url}
+                alt={entry.filename ?? t.order.evidenceAlt}
+                className="h-full w-full object-cover"
+              />
+            )}
+          </a>
+        )
+      })}
+    </div>
+  )
+}
 
 const DisputeCard = ({
   dispute,
@@ -122,6 +127,7 @@ const DisputeCard = ({
   dispute: OrderDispute
   currencyCode: string
 }) => {
+  const t = useTranslations()
   const reasonLabel = getDisputeReasonLabel(dispute.type, dispute.reason_code)
   const itemCount = getDisputeItemCount(dispute)
   const evidence = dispute.evidence ?? []
@@ -145,30 +151,34 @@ const DisputeCard = ({
       </div>
 
       <p className="mt-1 text-xs text-[#5B7080]">
-        Diajukan {formatDisputeDate(dispute.created_at)}
+        {format(t.order.submittedAt, {
+          date: formatDisputeDate(dispute.created_at),
+        })}
       </p>
 
       <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-xs xsmall:grid-cols-2">
         {resolution && (
           <div>
             <dt className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#94A3B8]">
-              Penyelesaian
+              {t.order.resolutionLabel}
             </dt>
             <dd className="text-[#0F3B59]">{DISPUTE_RESOLUTION_LABEL[resolution]}</dd>
           </div>
         )}
         <div>
           <dt className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#94A3B8]">
-            Item
+            {t.order.itemLabel}
           </dt>
           <dd className="text-[#0F3B59]">
-            {itemCount > 0 ? `${itemCount} item` : "Seluruh pesanan"}
+            {itemCount > 0
+              ? `${itemCount} ${itemCount === 1 ? t.order.itemOne : t.order.itemMany}`
+              : t.order.entireOrder}
           </dd>
         </div>
         {reasonLabel && (
           <div>
             <dt className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#94A3B8]">
-              Alasan
+              {t.order.reasonLabel}
             </dt>
             <dd className="text-[#0F3B59]">{reasonLabel}</dd>
           </div>
@@ -176,7 +186,7 @@ const DisputeCard = ({
         {typeof dispute.refund_amount === "number" && dispute.refund_amount > 0 && (
           <div>
             <dt className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#94A3B8]">
-              Refund Tercatat
+              {t.order.refundedLabel}
             </dt>
             <dd className="font-semibold text-[#166534]">
               {convertToLocale({
@@ -201,13 +211,13 @@ const DisputeCard = ({
 
       {dispute.rejection_reason && (
         <p className="mt-3 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs leading-5 text-[#991B1B]">
-          Ditolak: {dispute.rejection_reason}
+          {format(t.order.rejectedPrefix, { reason: dispute.rejection_reason })}
         </p>
       )}
 
       {dispute.admin_note && (
         <p className="mt-3 rounded-lg border border-[#E0E7FF] bg-[#EEF2FF] px-3 py-2 text-xs leading-5 text-[#3730A3]">
-          Catatan admin: {dispute.admin_note}
+          {format(t.order.adminNotePrefix, { note: dispute.admin_note })}
         </p>
       )}
     </div>
@@ -215,6 +225,7 @@ const DisputeCard = ({
 }
 
 const OrderDisputes = ({ order }: OrderDisputesProps) => {
+  const t = useTranslations()
   const [disputes, setDisputes] = useState<OrderDispute[]>([])
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState<string | null>(null)
@@ -263,13 +274,12 @@ const OrderDisputes = ({ order }: OrderDisputesProps) => {
     <section className="brand-card" data-testid="order-disputes-section">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <span className="brand-eyebrow">Bantuan</span>
+          <span className="brand-eyebrow">{t.order.helpEyebrow}</span>
           <h2 className="mt-1 text-xl font-semibold text-[#0F3B59]">
-            Retur, Refund &amp; Komplain
+            {t.order.disputesTitle}
           </h2>
           <p className="mt-2 max-w-prose text-sm leading-6 text-[#5B7080]">
-            Ajukan pengembalian barang, pengembalian dana, komplain produk, atau
-            kendala pembayaran COD. Pantau status pengajuanmu di halaman ini.
+            {t.order.disputesIntro}
           </p>
         </div>
 
@@ -286,7 +296,7 @@ const OrderDisputes = ({ order }: OrderDisputesProps) => {
             )}
             data-testid="dispute-open-button"
           >
-            Ajukan Retur / Komplain
+            {t.order.openDispute}
           </button>
         )}
       </div>
@@ -301,8 +311,7 @@ const OrderDisputes = ({ order }: OrderDisputesProps) => {
                 className="mb-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-xs leading-5 text-[#166534]"
                 data-testid="dispute-success-banner"
               >
-                Pengajuan berhasil dikirim. Kami akan meninjaunya dan
-                mengabari lewat email.
+                {t.order.disputeSubmitted}
               </div>
             )}
 
@@ -317,8 +326,7 @@ const OrderDisputes = ({ order }: OrderDisputesProps) => {
                 className="mb-4 rounded-xl border border-[#E0E7FF] bg-[#EEF2FF] px-4 py-3 text-xs leading-5 text-[#3730A3]"
                 data-testid="dispute-active-notice"
               >
-                Kamu masih memiliki pengajuan yang sedang diproses. Tunggu hingga
-                selesai sebelum mengajukan permintaan baru.
+                {t.order.disputeActiveNotice}
               </p>
             )}
 
@@ -332,11 +340,11 @@ const OrderDisputes = ({ order }: OrderDisputesProps) => {
                 </span>
                 <div>
                   <p className="text-sm font-semibold text-[#0F3B59]">
-                    Belum ada pengajuan
+                    {t.order.noDisputesTitle}
                   </p>
                   <p className="mt-1 text-sm leading-6 text-[#5B7080]">
                     {eligibility.eligible
-                      ? "Ada masalah dengan pesanan ini? Ajukan retur atau komplain di atas."
+                      ? t.order.noDisputesEligible
                       : eligibility.reason}
                   </p>
                 </div>

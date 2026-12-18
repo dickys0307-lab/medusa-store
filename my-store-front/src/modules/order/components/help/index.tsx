@@ -1,5 +1,8 @@
+"use client"
+
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { BRAND_WARM_GRAY } from "@lib/brand"
+import { BRAND_WARM_GRAY, SUPPORT_WHATSAPP_URL } from "@lib/brand"
+import { useTranslations } from "@lib/context/locale-context"
 
 const ArrowIcon = () => (
   <svg
@@ -18,15 +21,15 @@ const ArrowIcon = () => (
 )
 
 const Help = () => {
+  const t = useTranslations()
   return (
     <div className="brand-card">
-      <span className="brand-eyebrow">Support</span>
+      <span className="brand-eyebrow">{t.order.supportEyebrow}</span>
       <h2 className="mb-2 mt-1 text-xl font-semibold text-[#0F3B59]">
-        Need help?
+        {t.order.needHelp}
       </h2>
       <p className="text-sm leading-6 text-[#5B7080]">
-        Our team is here for questions about delivery, returns, or anything
-        else.
+        {t.order.needHelpBody}
       </p>
 
       <div
@@ -37,16 +40,18 @@ const Help = () => {
 
       <ul className="flex flex-col gap-2">
         <li>
-          <LocalizedClientLink
-            href="/contact"
-            prefetch
-            className="group flex items-center justify-between rounded-xl bg-[#EAF1F7] px-4 py-3 text-sm font-semibold text-[#0F3B59] transition-colors hover:bg-[#0F3B59] hover:text-white"
+          <a
+            href={SUPPORT_WHATSAPP_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="group flex items-center justify-between rounded-xl border border-[#E2E8F0] px-4 py-3 text-sm font-semibold text-[#0F3B59] transition-colors hover:border-[#0F3B59] hover:bg-[#0F3B59] hover:text-white"
+            data-testid="help-contact-support-link"
           >
-            Contact support
+            {t.order.contactSupport}
             <span className="transition-transform duration-300 group-hover:translate-x-1">
               <ArrowIcon />
             </span>
-          </LocalizedClientLink>
+          </a>
         </li>
         <li>
           <LocalizedClientLink
@@ -54,7 +59,7 @@ const Help = () => {
             prefetch
             className="group flex items-center justify-between rounded-xl border border-[#E2E8F0] px-4 py-3 text-sm font-semibold text-[#0F3B59] transition-colors hover:border-[#0F3B59]"
           >
-            Returns &amp; exchanges
+            {t.order.returnsExchanges}
             <span className="transition-transform duration-300 group-hover:translate-x-1">
               <ArrowIcon />
             </span>

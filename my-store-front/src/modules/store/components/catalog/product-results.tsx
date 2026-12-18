@@ -2,6 +2,8 @@
 
 import { BRAND_MIST, BRAND_NAVY, BRAND_SLATE, BRAND_WARM_GRAY } from "@lib/brand"
 import type { CatalogProduct } from "@lib/util/catalog"
+import { useTranslations } from "@lib/context/locale-context"
+import { format } from "@lib/i18n"
 
 import ProductCard from "./product-card"
 import { SearchIcon } from "./icons"
@@ -27,6 +29,7 @@ export default function CatalogProductResults({
   onLoadMore: () => void
   onReset: () => void
 }) {
+  const t = useTranslations()
   if (products.length === 0) {
     return (
       <div
@@ -40,14 +43,10 @@ export default function CatalogProductResults({
           <SearchIcon size={20} />
         </span>
         <p className="text-base font-semibold text-black">
-          {catalogCount === 0
-            ? "Belum ada produk yang dipublikasikan."
-            : "Tidak ada produk yang cocok dengan filter Anda."}
+          {catalogCount === 0 ? t.store.noPublished : t.store.noResults}
         </p>
         <p className="max-w-md text-sm" style={{ color: BRAND_SLATE }}>
-          {catalogCount === 0
-            ? "Produk yang dipublikasikan akan muncul di sini secara otomatis."
-            : "Coba ubah kata kunci atau hapus beberapa filter untuk melihat lebih banyak produk."}
+          {catalogCount === 0 ? t.store.noPublishedHint : t.store.noMatchHint}
         </p>
         {hasActiveFilters && (
           <button
@@ -56,7 +55,7 @@ export default function CatalogProductResults({
             className="rounded-circle px-6 py-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-white transition-opacity hover:opacity-90"
             style={{ backgroundColor: BRAND_NAVY }}
           >
-            Reset filter
+            {t.store.resetFilters}
           </button>
         )}
       </div>
@@ -82,7 +81,10 @@ export default function CatalogProductResults({
 
       <div className="flex flex-col items-center gap-3">
         <p className="text-[11px]" style={{ color: BRAND_SLATE }}>
-          Menampilkan {products.length} dari {filteredCount} produk
+          {format(t.store.showingProducts, {
+            shown: products.length,
+            total: filteredCount,
+          })}
         </p>
 
         {hasMore && (
@@ -92,7 +94,7 @@ export default function CatalogProductResults({
             className="inline-flex h-11 items-center justify-center rounded-circle border px-8 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors hover:bg-[#0F3B59] hover:text-white"
             style={{ borderColor: `${BRAND_NAVY}33`, color: BRAND_NAVY }}
           >
-            Muat lebih banyak
+            {t.store.loadMore}
           </button>
         )}
       </div>

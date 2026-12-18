@@ -1,7 +1,8 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
-import type { DisputeOrderLike } from "./helpers"
+import { readRefundAccount } from "./helpers"
+import type { DisputeOrderLike, RefundAccountSnapshot } from "./helpers"
 
 /**
  * Order fields required to evaluate dispute eligibility (stage, payment, COD)
@@ -97,5 +98,39 @@ export const loadDisputeOrder = async (
     return data?.[0]
   } catch {
     return undefined
+  }
+}
+
+/**
+ * Loads the customer's saved refund bank account (`customer.metadata.refund_*`)
+ * so the admin "Catat Refund" form can auto-fill it. Returns all-null when the
+ * customer is missing or has never saved a bank account (never throws).
+ */
+export const loadCustomerRefundAccount = async (
+  container: MedusaContainer,
+  customerId?: string | null
+): Promise<RefundAccountSnapshot> => {
+  const empty: RefundAccountSnapshot = {
+    bank_name: null,
+    account_number: null,
+    account_holder: null,
+  }
+
+  if (!customerId) {
+    return empty
+  }
+
+  try {
+    const query = container.resolve<QueryGraph>(ContainerRegistrationKeys.QUERY)
+    const { data } = await query.graph({
+      entity: "customer",
+      fields: ["id", "metadata"],
+      filters: { id: customerId },
+    })
+    const metadata = (data?.[0] as { metadata?: Record<string, unknown> } | undefined)
+      ?.metadata
+    return readRefundAccount(metadata)
+  } catch {
+    return empty
   }
 }

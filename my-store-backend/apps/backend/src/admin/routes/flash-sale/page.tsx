@@ -47,23 +47,46 @@ type FlashSaleRow = {
   price_list_id: string | null
 }
 
-const RIBBON_OPTIONS = [
-  { value: "flash_sale", label: "Flash Sale (harga khusus + ribbon FLASH SALE)" },
-  { value: "hot_sale", label: "Hot Sale (ribbon HOT SALE)" },
-  { value: "top_pick", label: "Top Pick (ribbon TOP PICK)" },
+type RibbonTypeRow = {
+  id: string
+  label: string
+  code: string
+  color: string
+}
+
+type BadgeColor = "grey" | "green" | "red" | "orange" | "blue" | "purple"
+
+const BADGE_COLORS: BadgeColor[] = [
+  "orange",
+  "blue",
+  "purple",
+  "green",
+  "red",
+  "grey",
 ]
 
-const RIBBON_LABEL: Record<string, string> = {
-  flash_sale: "FLASH SALE",
-  hot_sale: "HOT SALE",
-  top_pick: "TOP PICK",
-}
+const toBadgeColor = (value?: string | null): BadgeColor =>
+  BADGE_COLORS.includes(value as BadgeColor) ? (value as BadgeColor) : "grey"
 
-const RIBBON_COLOR: Record<string, "orange" | "blue" | "purple"> = {
-  flash_sale: "orange",
-  hot_sale: "blue",
-  top_pick: "purple",
-}
+/**
+ * The three ribbons that ship with the store. Custom ribbons created via the
+ * "Tambah Ribbon" flow are appended to this list at runtime.
+ */
+const BUILTIN_RIBBONS: {
+  value: string
+  selectLabel: string
+  badge: string
+  color: BadgeColor
+}[] = [
+  {
+    value: "flash_sale",
+    selectLabel: "Flash Sale (harga khusus + ribbon FLASH SALE)",
+    badge: "FLASH SALE",
+    color: "orange",
+  },
+  { value: "hot_sale", selectLabel: "Hot Sale (ribbon HOT SALE)", badge: "HOT SALE", color: "blue" },
+  { value: "top_pick", selectLabel: "Top Pick (ribbon TOP PICK)", badge: "TOP PICK", color: "purple" },
+]
 
 const FlashSaleIcon = () => (
   <svg
@@ -144,11 +167,24 @@ const FlashSalePage = () => {
   const [startsAt, setStartsAt] = useState("")
   const [endsAt, setEndsAt] = useState("")
 
+  const [ribbonOpen, setRibbonOpen] = useState(false)
+  const [ribbonLabel, setRibbonLabel] = useState("")
+  const [ribbonCode, setRibbonCode] = useState("")
+  const [ribbonColor, setRibbonColor] = useState<BadgeColor>("orange")
+
   const productsQuery = useQuery({
     queryKey: ["flash-sale", "products"],
     queryFn: () =>
       fetchJson<{ products: AdminProduct[] }>(
         "/admin/products?limit=100&fields=*variants,*variants.prices"
+      ),
+  })
+
+  const ribbonTypesQuery = useQuery({
+    queryKey: ["flash-sale", "ribbon-types"],
+    queryFn: () =>
+      fetchJson<{ ribbon_types: RibbonTypeRow[] }>(
+        "/admin/flash-sale/ribbon-types"
       ),
   })
 
@@ -159,6 +195,30 @@ const FlashSalePage = () => {
 
   const products = productsQuery.data?.products ?? []
   const items = itemsQuery.data?.items ?? []
+  const customRibbons = ribbonTypesQuery.data?.ribbon_types ?? []
+
+  // Built-in ribbons first, then every admin-created custom ribbon, so the
+  // "Tipe Ribbon" dropdown always reflects what has been saved.
+  const ribbonOptions = useMemo(
+    () => [
+      ...BUILTIN_RIBBONS,
+      ...customRibbons.map((ribbon) => ({
+        value: ribbon.code,
+        selectLabel: ribbon.label,
+        badge: ribbon.label.toUpperCase(),
+        color: toBadgeColor(ribbon.color),
+      })),
+    ],
+    [customRibbons]
+  )
+
+  const ribbonMeta = useMemo(() => {
+    const map: Record<string, { badge: string; color: BadgeColor }> = {}
+    for (const option of ribbonOptions) {
+      map[option.value] = { badge: option.badge, color: option.color }
+    }
+    return map
+  }, [ribbonOptions])
 
   const selectedProduct = useMemo(
     () => products.find((product) => product.id === productId),
@@ -224,6 +284,68 @@ const FlashSalePage = () => {
       toast.error(error.message)
     },
   })
+
+  const createRibbonMutation = useMutation({
+    mutationFn: (payload: Record<string, unknown>) =>
+      fetchJson("/admin/flash-sale/ribbon-types", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      toast.success("Tipe ribbon ditambahkan.")
+      queryClient.invalidateQueries({
+        queryKey: ["flash-sale", "ribbon-types"],
+      })
+      setRibbonOpen(false)
+      setRibbonLabel("")
+      setRibbonCode("")
+      setRibbonColor("orange")
+    },
+    onError: (error: Error) => {
+      toast.error(error.message)
+    },
+  })
+
+  const deleteRibbonMutation = useMutation({
+    mutationFn: (id: string) =>
+      fetchJson(`/admin/flash-sale/ribbon-types/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast.success("Tipe ribbon dihapus.")
+      queryClient.invalidateQueries({
+        queryKey: ["flash-sale", "ribbon-types"],
+      })
+    },
+    onError: (error: Error) => {
+      toast.error(error.message)
+    },
+  })
+
+  const openRibbonModal = () => {
+    setRibbonLabel("")
+    setRibbonCode("")
+    setRibbonColor("orange")
+    setRibbonOpen(true)
+  }
+
+  const handleRibbonSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!ribbonLabel.trim()) {
+      toast.error("Nama / label ribbon wajib diisi.")
+      return
+    }
+    createRibbonMutation.mutate({
+      label: ribbonLabel.trim(),
+      code: ribbonCode.trim() || undefined,
+      color: ribbonColor,
+    })
+  }
+
+  const handleDeleteRibbon = (ribbon: RibbonTypeRow) => {
+    const confirmed = window.confirm(`Hapus tipe ribbon "${ribbon.label}"?`)
+    if (confirmed) {
+      deleteRibbonMutation.mutate(ribbon.id)
+    }
+  }
 
   const handleProductChange = (value: string) => {
     setProductId(value)
@@ -313,9 +435,14 @@ const FlashSalePage = () => {
             dan checkout.
           </Text>
         </div>
-        <Button size="small" variant="primary" onClick={openCreate}>
-          Tambah Produk
-        </Button>
+        <div className="flex items-center gap-x-2">
+          <Button size="small" variant="secondary" onClick={openRibbonModal}>
+            Tambah Ribbon
+          </Button>
+          <Button size="small" variant="primary" onClick={openCreate}>
+            Tambah Produk
+          </Button>
+        </div>
       </div>
 
       <div className="px-6 py-4">
@@ -356,8 +483,11 @@ const FlashSalePage = () => {
                     </div>
                   </Table.Cell>
                   <Table.Cell>
-                    <Badge size="2xsmall" color={RIBBON_COLOR[row.type] ?? "grey"}>
-                      {RIBBON_LABEL[row.type] ?? row.type}
+                    <Badge
+                      size="2xsmall"
+                      color={ribbonMeta[row.type]?.color ?? "grey"}
+                    >
+                      {ribbonMeta[row.type]?.badge ?? row.type}
                     </Badge>
                   </Table.Cell>
                   <Table.Cell>
@@ -491,9 +621,9 @@ const FlashSalePage = () => {
                     <Select.Value />
                   </Select.Trigger>
                   <Select.Content>
-                    {RIBBON_OPTIONS.map((option) => (
+                    {ribbonOptions.map((option) => (
                       <Select.Item key={option.value} value={option.value}>
-                        {option.label}
+                        {option.selectLabel}
                       </Select.Item>
                     ))}
                   </Select.Content>
@@ -597,6 +727,131 @@ const FlashSalePage = () => {
                   isLoading={saveMutation.isPending}
                 >
                   Simpan
+                </Button>
+              </div>
+            </FocusModal.Footer>
+          </form>
+        </FocusModal.Content>
+      </FocusModal>
+
+      <FocusModal
+        open={ribbonOpen}
+        onOpenChange={(value) => {
+          if (!value) {
+            setRibbonOpen(false)
+          } else {
+            setRibbonOpen(true)
+          }
+        }}
+      >
+        <FocusModal.Content>
+          <form onSubmit={handleRibbonSubmit} className="flex h-full flex-col">
+            <FocusModal.Header>
+              <Heading>Tambah Tipe Ribbon</Heading>
+            </FocusModal.Header>
+
+            <FocusModal.Body className="flex flex-col gap-y-5 overflow-auto">
+              <div className="flex flex-col gap-y-2">
+                <Label htmlFor="rt-label" size="small" weight="plus">
+                  Nama / Label Ribbon
+                </Label>
+                <Input
+                  id="rt-label"
+                  value={ribbonLabel}
+                  onChange={(event) => setRibbonLabel(event.target.value)}
+                  placeholder="mis. Bundling Hemat"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 small:grid-cols-2">
+                <div className="flex flex-col gap-y-2">
+                  <Label htmlFor="rt-code" size="small" weight="plus">
+                    Kode / Slug (opsional)
+                  </Label>
+                  <Input
+                    id="rt-code"
+                    value={ribbonCode}
+                    onChange={(event) => setRibbonCode(event.target.value)}
+                    placeholder="terisi otomatis dari nama"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-y-2">
+                  <Label htmlFor="rt-color" size="small" weight="plus">
+                    Warna Badge
+                  </Label>
+                  <Select
+                    value={ribbonColor}
+                    onValueChange={(value) => setRibbonColor(value as BadgeColor)}
+                  >
+                    <Select.Trigger id="rt-color">
+                      <Select.Value />
+                    </Select.Trigger>
+                    <Select.Content>
+                      {BADGE_COLORS.map((color) => (
+                        <Select.Item key={color} value={color}>
+                          {color}
+                        </Select.Item>
+                      ))}
+                    </Select.Content>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-y-2">
+                <Label size="small" weight="plus">
+                  Ribbon Kustom Saat Ini
+                </Label>
+                {customRibbons.length === 0 ? (
+                  <Text size="small" className="text-ui-fg-subtle">
+                    Belum ada ribbon kustom. Ribbon baru akan muncul di dropdown
+                    &ldquo;Tipe Ribbon&rdquo;.
+                  </Text>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {customRibbons.map((ribbon) => (
+                      <div
+                        key={ribbon.id}
+                        className="border-ui-border-base flex items-center gap-2 rounded-md border px-2 py-1"
+                      >
+                        <Badge size="2xsmall" color={toBadgeColor(ribbon.color)}>
+                          {ribbon.label.toUpperCase()}
+                        </Badge>
+                        <Text size="xsmall" className="text-ui-fg-subtle">
+                          {ribbon.code}
+                        </Text>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteRibbon(ribbon)}
+                          className="text-ui-fg-subtle hover:text-ui-fg-error"
+                          aria-label={`Hapus ${ribbon.label}`}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </FocusModal.Body>
+
+            <FocusModal.Footer>
+              <div className="flex items-center justify-end gap-x-2">
+                <Button
+                  type="button"
+                  size="small"
+                  variant="secondary"
+                  onClick={() => setRibbonOpen(false)}
+                >
+                  Tutup
+                </Button>
+                <Button
+                  type="submit"
+                  size="small"
+                  variant="primary"
+                  isLoading={createRibbonMutation.isPending}
+                >
+                  Simpan Ribbon
                 </Button>
               </div>
             </FocusModal.Footer>

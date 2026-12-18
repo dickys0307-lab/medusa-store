@@ -12,16 +12,10 @@ import {
   BRAND_SLATE,
   BRAND_WARM_GRAY,
   STOREFRONT_NAME,
+  SUPPORT_PHONE_DISPLAY,
+  SUPPORT_WHATSAPP_URL,
 } from "@lib/brand"
-
-const QUICK_LINKS = [
-  { label: "Home", href: "/" },
-  { label: "Store", href: "/store" },
-  { label: "Membership", href: "/membership" },
-  { label: "My account", href: "/account" },
-  { label: "Cart", href: "/cart" },
-  { label: "Contact Us", href: "/contact" },
-]
+import { getServerTranslations } from "@lib/i18n/server"
 
 const SOCIALS = [
   {
@@ -59,6 +53,17 @@ export default async function Footer() {
     productCategories = []
   }
 
+  const { t } = await getServerTranslations()
+
+  const quickLinks = [
+    { label: t.nav.home, href: "/" },
+    { label: t.store.title, href: "/store" },
+    { label: t.nav.membership, href: "/membership" },
+    { label: t.account.title, href: "/account" },
+    { label: t.nav.cart, href: "/cart" },
+    { label: t.footer.contactUs, href: "/contact" },
+  ]
+
   const topCategories = productCategories.filter(
     (category) => !category.parent_category
   )
@@ -80,8 +85,7 @@ export default async function Footer() {
               {STOREFRONT_NAME}
             </LocalizedClientLink>
             <p className="text-small-regular" style={{ color: BRAND_SLATE }}>
-              Quiet, considered products for everyday life. Designed to last,
-              made to be lived in.
+              {t.footer.tagline}
             </p>
             <div className="flex items-center gap-x-3">
               {SOCIALS.map((social) => (
@@ -115,10 +119,10 @@ export default async function Footer() {
               className="text-xsmall-regular uppercase tracking-[0.24em]"
               style={{ color: BRAND_NAVY }}
             >
-              Quick links
+              {t.footer.quickLinks}
             </span>
             <ul className="grid grid-cols-1 gap-y-3 text-small-regular">
-              {QUICK_LINKS.map((link) => (
+              {quickLinks.map((link) => (
                 <li key={link.href}>
                   <LocalizedClientLink
                     className="transition-colors hover:text-[#0F3B59]"
@@ -138,7 +142,7 @@ export default async function Footer() {
               className="text-xsmall-regular uppercase tracking-[0.24em]"
               style={{ color: BRAND_NAVY }}
             >
-              Shop
+              {t.footer.shop}
             </span>
             <ul className="grid grid-cols-1 gap-y-3 text-small-regular">
               {topCategories.slice(0, 5).map((category) => (
@@ -170,7 +174,7 @@ export default async function Footer() {
                     style={{ color: BRAND_SLATE }}
                     href="/store"
                   >
-                    All products
+                    {t.footer.allProducts}
                   </LocalizedClientLink>
                 </li>
               )}
@@ -183,24 +187,39 @@ export default async function Footer() {
               className="text-xsmall-regular uppercase tracking-[0.24em]"
               style={{ color: BRAND_NAVY }}
             >
-              Newsletter
+              {t.footer.newsletter}
             </span>
             <p className="text-small-regular" style={{ color: BRAND_SLATE }}>
-              Get early access to new arrivals and quiet offers.
+              {t.footer.newsletterCopy}
             </p>
             <NewsletterSignup />
             <div
               className="mt-1 flex flex-col gap-y-2 text-small-regular"
               style={{ color: BRAND_SLATE }}
             >
-              <span className="inline-flex items-center gap-x-2">
+              <a
+                href={SUPPORT_WHATSAPP_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-x-2 transition-colors hover:text-[#0F3B59]"
+              >
+                <span
+                  className="h-1.5 w-1.5 rounded-circle"
+                  style={{ backgroundColor: BRAND_GOLD }}
+                />
+                WhatsApp {SUPPORT_PHONE_DISPLAY}
+              </a>
+              <a
+                href="mailto:hello@norda.store"
+                className="inline-flex items-center gap-x-2 transition-colors hover:text-[#0F3B59]"
+              >
                 <span
                   className="h-1.5 w-1.5 rounded-circle"
                   style={{ backgroundColor: BRAND_GOLD }}
                 />
                 hello@norda.store
-              </span>
-              <span>Mon–Fri, 9:00–17:00</span>
+              </a>
+              <span>{t.footer.supportHours}</span>
             </div>
           </div>
         </div>
@@ -212,7 +231,7 @@ export default async function Footer() {
       >
         <div className="content-container flex flex-col small:flex-row gap-3 items-center justify-between py-6 text-ui-fg-muted">
           <Text className="txt-compact-small">
-            © {new Date().getFullYear()} {STOREFRONT_NAME}. All rights reserved.
+            © {new Date().getFullYear()} {STOREFRONT_NAME}. {t.footer.rights}
           </Text>
           <MedusaCTA />
         </div>

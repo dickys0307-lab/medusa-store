@@ -12,8 +12,9 @@ import {
   BRAND_SLATE,
   BRAND_WARM_GRAY,
   STOREFRONT_NAME,
-  STOREFRONT_TAGLINE,
 } from "@lib/brand"
+import { format } from "@lib/i18n"
+import { getServerTranslations } from "@lib/i18n/server"
 import HeroProductSlider, { HeroProduct } from "./hero-product-slider"
 
 const ArrowRight = ({ className }: { className?: string }) => (
@@ -34,18 +35,15 @@ const ArrowRight = ({ className }: { className?: string }) => (
 )
 
 /** Honest, factual store promises — no fabricated metrics. */
-const HERO_HIGHLIGHTS = [
-  { label: "Authentic Quality" },
-  { label: "Nationwide Shipping · J&T / JNE / Sicepat" },
-  { label: "Secure Payment · Midtrans & Xendit" },
-]
-
-/**
- * Compact, elevated hero banner sized to fit above the fold on a standard
- * laptop. Every number and label comes from the live Medusa catalogue, and the
- * product showcase is a two-per-row slider built from real products.
- */
 export default async function Hero({ countryCode }: { countryCode: string }) {
+  const { t } = await getServerTranslations()
+
+  const HERO_HIGHLIGHTS = [
+    { label: t.home.highlightAuthentic },
+    { label: t.home.highlightShipping },
+    { label: t.home.highlightPayment },
+  ]
+
   let region: HttpTypes.StoreRegion | null = null
   let products: HttpTypes.StoreProduct[] = []
   let totalProductsCount = 0
@@ -130,11 +128,11 @@ export default async function Hero({ countryCode }: { countryCode: string }) {
                   className="h-1.5 w-1.5 rounded-circle"
                   style={{ backgroundColor: BRAND_GOLD }}
                 />
-                {STOREFRONT_NAME} · Curated Collection
+                {STOREFRONT_NAME} · {t.home.heroBadge}
               </span>
 
               <h1 className="mt-4 text-[1.85rem] font-semibold leading-[1.07] tracking-[-0.035em] text-black small:text-[2.35rem] large:text-[2.6rem]">
-                {STOREFRONT_TAGLINE}
+                {t.home.heroTagline}
               </h1>
 
               <div className="mt-3 flex items-center gap-3">
@@ -146,7 +144,7 @@ export default async function Hero({ countryCode }: { countryCode: string }) {
                   className="text-[9px] uppercase tracking-[0.24em]"
                   style={{ color: BRAND_SLATE }}
                 >
-                  Considered design, everyday prices
+                  {t.home.consideredDesign}
                 </span>
               </div>
 
@@ -154,9 +152,7 @@ export default async function Hero({ countryCode }: { countryCode: string }) {
                 className="mt-3 max-w-lg text-[13px] leading-6"
                 style={{ color: "#4E606B" }}
               >
-                A curated edit of products built to last — clean lines, honest
-                materials, and nothing you do not need. Sourced and shipped
-                across Indonesia.
+                {t.home.heroParagraph}
               </p>
 
               <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -165,7 +161,7 @@ export default async function Hero({ countryCode }: { countryCode: string }) {
                   className="group inline-flex h-11 items-center gap-2.5 rounded-circle px-6 text-sm font-semibold text-white shadow-[0_18px_34px_-20px_rgba(15,59,89,0.9)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_44px_-20px_rgba(15,59,89,0.85)] active:translate-y-0 active:scale-[0.98]"
                   style={{ backgroundColor: BRAND_NAVY }}
                 >
-                  Shop Now
+                  {t.home.shopNow}
                   <span className="flex h-6 w-6 items-center justify-center rounded-circle bg-white/10 transition-transform duration-300 group-hover:translate-x-1">
                     <ArrowRight />
                   </span>
@@ -176,7 +172,7 @@ export default async function Hero({ countryCode }: { countryCode: string }) {
                   className="group inline-flex h-11 items-center gap-2 rounded-circle border bg-white px-6 text-sm font-semibold transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#0F3B59] hover:text-white hover:shadow-[0_20px_38px_-24px_rgba(15,59,89,0.7)] active:translate-y-0 active:scale-[0.98]"
                   style={{ borderColor: BRAND_NAVY, color: BRAND_NAVY }}
                 >
-                  Explore Collections
+                  {t.home.exploreCollections}
                   <ArrowRight className="transition-transform duration-300 group-hover:translate-x-1" />
                 </LocalizedClientLink>
               </div>
@@ -195,7 +191,9 @@ export default async function Hero({ countryCode }: { countryCode: string }) {
                         className="h-1.5 w-1.5 rounded-circle"
                         style={{ backgroundColor: BRAND_GOLD }}
                       />
-                      {totalProductsCount} Curated Products
+                      {format(t.home.curatedProducts, {
+                        count: totalProductsCount,
+                      })}
                     </span>
                   )}
                   {totalCategoriesCount > 0 && (
@@ -210,7 +208,9 @@ export default async function Hero({ countryCode }: { countryCode: string }) {
                         className="h-1.5 w-1.5 rounded-circle"
                         style={{ backgroundColor: BRAND_GOLD }}
                       />
-                      {totalCategoriesCount} Categories
+                      {format(t.home.categoriesCount, {
+                        count: totalCategoriesCount,
+                      })}
                     </span>
                   )}
                 </div>
@@ -235,10 +235,10 @@ export default async function Hero({ countryCode }: { countryCode: string }) {
                     {STOREFRONT_NAME}
                   </span>
                   <p className="max-w-[230px] text-base font-semibold leading-tight">
-                    New pieces are on their way.
+                    {t.home.comingSoonTitle}
                   </p>
                   <p className="max-w-[250px] text-[11px] leading-5 text-white/70">
-                    Our next curated edit will appear here as soon as it lands.
+                    {t.home.comingSoonCopy}
                   </p>
                 </div>
               )}

@@ -409,3 +409,38 @@ export async function confirmMembership(input?: {
     }
   }
 }
+
+/**
+ * Server-side guard for the cart's promo-code flow.
+ *
+ * Returns a blocking message when any of the given codes targets members only
+ * and the current visitor has no active membership; otherwise `null` so the cart
+ * proceeds. Failures to reach the guard never block checkout.
+ */
+export async function guardVoucherCodes(codes: string[]): Promise<string | null> {
+  const list = codes.map((code) => code.trim()).filter(Boolean)
+
+  if (list.length === 0) {
+    return null
+  }
+
+  try {
+    const result = await membershipRequest<{
+      allowed?: boolean
+      reason?: string | null
+    }>("/store/membership/validate-voucher", {
+      method: "POST",
+      auth: true,
+      timeoutMs: 8000,
+      body: { codes: list },
+    })
+
+    if (result?.allowed === false) {
+      return result.reason || "Voucher ini tidak dapat digunakan."
+    }
+
+    return null
+  } catch {
+    return null
+  }
+}

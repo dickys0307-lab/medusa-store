@@ -5,6 +5,7 @@ import { clx } from "@medusajs/ui"
 import { useCallback, useMemo, useRef, useState } from "react"
 
 import { createOrderDispute } from "@lib/data/disputes"
+import { format, useTranslations } from "@lib/context/locale-context"
 import { convertToLocale } from "@lib/util/money"
 import {
   DISPUTE_REASON_OPTIONS,
@@ -92,6 +93,7 @@ const hasResolutionChoice = (type: DisputeType): boolean =>
   type === "return" || type === "refund"
 
 const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) => {
+  const t = useTranslations()
   const typeOptions = useMemo(() => getDisputeTypeOptions(order), [order])
 
   const [type, setType] = useState<DisputeType>("return")
@@ -145,18 +147,21 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
 
       const remaining = EVIDENCE_MAX_FILES - evidence.length
       if (remaining <= 0) {
-        setError(`Maksimal ${EVIDENCE_MAX_FILES} berkas bukti.`)
+        setError(format(t.order.evidenceMaxFiles, { count: EVIDENCE_MAX_FILES }))
         return
       }
 
       for (const file of incoming.slice(0, remaining)) {
         const kind = getEvidenceKind(file.type)
         if (!kind) {
-          localError = `Format "${file.name}" tidak didukung (foto atau video saja).`
+          localError = format(t.order.evidenceUnsupported, { filename: file.name })
           continue
         }
         if (file.size > EVIDENCE_MAX_BYTES) {
-          localError = `Berkas "${file.name}" melebihi ${EVIDENCE_MAX_MB} MB.`
+          localError = format(t.order.evidenceTooLarge, {
+            filename: file.name,
+            mb: EVIDENCE_MAX_MB,
+          })
           continue
         }
         try {
@@ -170,7 +175,7 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
             kind,
           })
         } catch {
-          localError = `Gagal membaca berkas "${file.name}".`
+          localError = format(t.order.evidenceReadFailed, { filename: file.name })
         }
       }
 
@@ -182,7 +187,7 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
         fileInputRef.current.value = ""
       }
     },
-    [evidence.length]
+    [evidence.length, t]
   )
 
   const removeEvidence = (id: string) => {
@@ -191,17 +196,17 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
 
   const validate = (): string | null => {
     if (!reasonCode) {
-      return "Pilih alasan pengajuan terlebih dahulu."
+      return t.order.selectReasonFirst
     }
     const detail = reasonDetail.trim()
     if (detail.length < 10) {
-      return "Tuliskan detail keterangan minimal 10 karakter."
+      return t.order.detailMin
     }
     if (detail.length > MAX_DETAIL) {
-      return `Detail keterangan maksimal ${MAX_DETAIL} karakter.`
+      return format(t.order.detailMax, { count: MAX_DETAIL })
     }
     if (evidence.length > EVIDENCE_MAX_FILES) {
-      return `Maksimal ${EVIDENCE_MAX_FILES} berkas bukti.`
+      return format(t.order.evidenceMaxFiles, { count: EVIDENCE_MAX_FILES })
     }
     return null
   }
@@ -250,25 +255,25 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
       className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-[#0F3B59]/45 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label="Formulir pengajuan retur & komplain"
+      aria-label={t.order.disputeFormAria}
       data-testid="dispute-form-overlay"
     >
       <div className="my-4 w-full max-w-2xl rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_40px_90px_-40px_rgba(15,59,89,0.6)]">
         <div className="flex items-start justify-between gap-4 border-b border-[#E2E8F0] px-6 py-5">
           <div>
-            <span className="brand-eyebrow">Bantuan</span>
+            <span className="brand-eyebrow">{t.order.helpEyebrow}</span>
             <h2 className="mt-1 text-lg font-semibold text-[#0F3B59]">
-              Ajukan Retur / Komplain
+              {t.order.disputeFormTitle}
             </h2>
             <p className="mt-1 text-xs text-[#5B7080]">
-              Pesanan #{order.display_id}
+              {format(t.order.orderHeading, { id: order.display_id })}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E2E8F0] text-[#5B7080] transition-colors hover:border-[#0F3B59] hover:text-[#0F3B59]"
-            aria-label="Tutup"
+            aria-label={t.common.close}
             data-testid="dispute-form-close"
           >
             <CloseIcon />
@@ -279,7 +284,7 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
           {/* 1. Jenis pengajuan */}
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5B7080]">
-              1. Jenis Pengajuan
+              {t.order.stepType}
             </p>
             <div className="mt-3 grid grid-cols-1 gap-3 xsmall:grid-cols-2">
               {typeOptions.map((option) => {
@@ -313,7 +318,7 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
           {hasResolutionChoice(type) && (
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5B7080]">
-                2. Penyelesaian yang Diinginkan
+                {t.order.stepResolution}
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
                 {(["return_item", "refund"] as DisputeResolution[]).map((value) => {
@@ -342,15 +347,14 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
           {/* 3. Item & jumlah */}
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5B7080]">
-              {hasResolutionChoice(type) ? "3" : "2"}. Item &amp; Jumlah
+              {hasResolutionChoice(type) ? "3" : "2"}. {t.order.stepItems}
             </p>
             <p className="mt-1 text-xs text-[#5B7080]">
-              Pilih item yang bermasalah, atau biarkan kosong untuk mengajukan
-              seluruh pesanan.
+              {t.order.itemsHint}
             </p>
             <div className="mt-3 flex flex-col gap-2">
               {orderItems.length === 0 ? (
-                <p className="text-xs text-[#5B7080]">Pesanan ini tidak memiliki item.</p>
+                <p className="text-xs text-[#5B7080]">{t.order.noOrderItems}</p>
               ) : (
                 orderItems.map((item) => {
                   const itemId = item.id as string
@@ -389,7 +393,7 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
                       {checked && (
                         <div className="flex shrink-0 items-center gap-2">
                           <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5B7080]">
-                            Jml
+                            {t.order.qtyShort}
                           </span>
                           <input
                             type="number"
@@ -415,7 +419,7 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
           {/* 4. Alasan */}
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5B7080]">
-              {hasResolutionChoice(type) ? "4" : "3"}. Alasan
+              {hasResolutionChoice(type) ? "4" : "3"}. {t.order.stepReason}
             </p>
             <div className="mt-3 flex flex-col gap-3">
               <select
@@ -424,7 +428,7 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
                 className="brand-field"
                 data-testid="dispute-reason-select"
               >
-                <option value="">Pilih alasan…</option>
+                <option value="">{t.order.chooseReason}</option>
                 {reasonOptions.map((option) => (
                   <option key={option.code} value={option.code}>
                     {option.label}
@@ -437,7 +441,7 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
                 onChange={(event) => setReasonDetail(event.target.value)}
                 maxLength={MAX_DETAIL}
                 rows={4}
-                placeholder="Jelaskan detail kendala yang kamu alami…"
+                placeholder={t.order.reasonDetailPlaceholder}
                 className="w-full rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm text-[#0F3B59] transition-colors placeholder:text-[#94A3B8] focus:border-[#0F3B59] focus:outline-none focus:ring-1 focus:ring-[#0F3B59]"
                 data-testid="dispute-reason-detail"
               />
@@ -448,10 +452,7 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
 
             {isCod && type === "cod_dispute" && (
               <p className="mt-3 rounded-xl bg-[#FDF3DE] px-4 py-3 text-xs leading-5 text-[#8A6414]">
-                Pesanan ini menggunakan metode COD. Untuk kendala gagal bayar di
-                tempat, paket ditolak, atau paket dikembalikan kurir, admin akan
-                mencatatnya sebagai kasus COD tanpa menganggap dana online sudah
-                masuk.
+                {t.order.codNotice}
               </p>
             )}
           </div>
@@ -459,12 +460,13 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
           {/* 5. Bukti foto/video */}
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5B7080]">
-              {hasResolutionChoice(type) ? "5" : "4"}. Bukti Foto / Video
+              {hasResolutionChoice(type) ? "5" : "4"}. {t.order.stepEvidence}
             </p>
             <p className="mt-1 text-xs text-[#5B7080]">
-              Opsional. Format foto (JPG/PNG/WEBP/GIF) atau video (MP4/MOV/WEBM),
-              maksimal {EVIDENCE_MAX_MB} MB per berkas, hingga {EVIDENCE_MAX_FILES}{" "}
-              berkas.
+              {format(t.order.evidenceHint, {
+                mb: EVIDENCE_MAX_MB,
+                files: EVIDENCE_MAX_FILES,
+              })}
             </p>
 
             <div className="mt-3">
@@ -481,7 +483,7 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
                   onChange={(event) => handleFiles(event.target.files)}
                   data-testid="dispute-evidence-input"
                 />
-                Tambah Bukti
+                {t.order.addEvidence}
               </label>
             </div>
 
@@ -516,7 +518,9 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
                       type="button"
                       onClick={() => removeEvidence(entry.id)}
                       className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#991B1B] shadow-sm transition-colors hover:bg-[#FEE2E2]"
-                      aria-label={`Hapus ${entry.filename}`}
+                      aria-label={format(t.order.removeEvidenceAria, {
+                        filename: entry.filename,
+                      })}
                     >
                       <TrashIcon />
                     </button>
@@ -543,7 +547,7 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
             className="min-h-[44px] rounded-full border border-[#E2E8F0] bg-white px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5B7080] transition-colors hover:border-[#0F3B59] hover:text-[#0F3B59]"
             data-testid="dispute-form-cancel"
           >
-            Batal
+            {t.common.cancel}
           </button>
           <button
             type="button"
@@ -552,7 +556,7 @@ const DisputeForm = ({ order, isCod, onClose, onSubmitted }: DisputeFormProps) =
             className="min-h-[44px] rounded-full bg-[#0F3B59] px-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#0B2E45] disabled:cursor-not-allowed disabled:bg-[#0F3B59]/40"
             data-testid="dispute-form-submit"
           >
-            {submitting ? "Mengirim…" : "Kirim Pengajuan"}
+            {submitting ? t.order.submitting : t.order.submitDispute}
           </button>
         </div>
       </div>

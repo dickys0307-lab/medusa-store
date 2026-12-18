@@ -1,3 +1,6 @@
+"use client"
+
+import { format, useTranslations } from "@lib/context/locale-context"
 import { HttpTypes } from "@medusajs/types"
 import { Text } from "@medusajs/ui"
 
@@ -12,13 +15,14 @@ const LineItemOptions = ({
   "data-testid": dataTestid,
   "data-value": dataValue,
 }: LineItemOptionsProps) => {
+  const t = useTranslations()
   return (
     <Text
       data-testid={dataTestid}
       data-value={dataValue}
       className="inline-block txt-medium text-ui-fg-subtle w-full overflow-hidden text-ellipsis"
     >
-      Variant: {variant?.title}
+      {format(t.common.variantLabel, { title: variant?.title })}
     </Text>
   )
 }

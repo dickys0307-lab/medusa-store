@@ -7,9 +7,12 @@ import { model } from "@medusajs/framework/utils"
  * (http://localhost:9000/app/notifications) and drives the manual test button.
  *
  * type: "order_placed" | "payment_captured" | "order_shipped"
- *       | "return_processed" | "refund_processed" | "abandoned_cart" | "sample"
+ *       | "order_canceled" | "order_completed" | "return_processed"
+ *       | "refund_processed" | "dispute_submitted" | "dispute_under_review"
+ *       | "dispute_approved" | "dispute_rejected" | "dispute_received"
+ *       | "manual" | "sample"
  * status: "sent" | "failed"
- * reference_type: "order" | "return" | "refund" | "cart" | null
+ * reference_type: "order" | "return" | "refund" | "dispute" | null
  */
 const EmailNotificationLog = model.define("email_notification_log", {
   id: model.id().primaryKey(),

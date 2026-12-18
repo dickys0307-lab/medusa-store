@@ -3,6 +3,8 @@
 import { Button } from "@medusajs/ui"
 
 import { BRAND_ACTION_BUTTON } from "@lib/brand"
+import { format } from "@lib/i18n"
+import { useTranslations } from "@lib/context/locale-context"
 import CartTotals from "@modules/common/components/cart-totals"
 import Divider from "@modules/common/components/divider"
 import DiscountCode from "@modules/checkout/components/discount-code"
@@ -28,6 +30,7 @@ function getCheckoutStep(cart: HttpTypes.StoreCart) {
 }
 
 const Summary = ({ cart }: SummaryProps) => {
+  const t = useTranslations()
   const step = getCheckoutStep(cart)
 
   return (
@@ -36,12 +39,14 @@ const Summary = ({ cart }: SummaryProps) => {
         <div>
           <span className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#5B7080]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#DBA12C]" />
-            Order summary
+            {t.checkout.orderSummary}
           </span>
-          <h2 className="mt-2 text-xl font-semibold text-[#0F3B59]">Summary</h2>
+          <h2 className="mt-2 text-xl font-semibold text-[#0F3B59]">
+            {t.cart.summary}
+          </h2>
         </div>
         <span className="rounded-full bg-[#EAF1F7] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#0F3B59]">
-          {cart.items?.length ?? 0} item(s)
+          {format(t.cart.itemCount, { count: cart.items?.length ?? 0 })}
         </span>
       </div>
 
@@ -59,7 +64,7 @@ const Summary = ({ cart }: SummaryProps) => {
           size="large"
           data-testid="go-to-checkout-button"
         >
-          Go to checkout
+          {t.cart.checkout}
           <span
             aria-hidden
             className="ml-2 transition-transform duration-300 group-hover:translate-x-1"
@@ -75,7 +80,7 @@ const Summary = ({ cart }: SummaryProps) => {
             <Package size={14} aria-hidden />
           </span>
           <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#5B7080]">
-            Secure packing
+            {t.cart.securePacking}
           </span>
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5">
@@ -83,13 +88,13 @@ const Summary = ({ cart }: SummaryProps) => {
             <FastDelivery size={16} aria-hidden />
           </span>
           <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#5B7080]">
-            Fast delivery
+            {t.cart.fastDelivery}
           </span>
         </div>
       </div>
 
       <p className="text-center text-[11px] text-[#8AA0AE]">
-        Secure checkout · Fast delivery across Indonesia
+        {t.cart.secureNote}
       </p>
     </div>
   )

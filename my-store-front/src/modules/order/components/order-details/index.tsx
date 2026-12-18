@@ -1,6 +1,9 @@
+"use client"
+
 import { HttpTypes } from "@medusajs/types"
 
-import { BRAND_SLATE, BRAND_WARM_GRAY } from "@lib/brand"
+import { BRAND_SLATE, BRAND_WARM_GRAY, SUPPORT_PHONE_DISPLAY, SUPPORT_WHATSAPP_URL } from "@lib/brand"
+import { useTranslations } from "@lib/context/locale-context"
 import { convertToLocale } from "@lib/util/money"
 import OrderStatusBadge from "@modules/common/components/order-status-badge"
 import { getCustomerOrderStatus } from "@lib/util/order-status"
@@ -39,32 +42,33 @@ const DetailItem = ({
 )
 
 const OrderDetails = ({ order, showStatus }: OrderDetailsProps) => {
+  const t = useTranslations()
   return (
     <div>
-      <span className="brand-eyebrow">Order information</span>
+      <span className="brand-eyebrow">{t.order.information}</span>
       <h2 className="mb-5 mt-1 text-xl font-semibold text-[#0F3B59]">
-        Details &amp; status
+        {t.order.detailsStatus}
       </h2>
 
       <div className="grid grid-cols-1 gap-3 xsmall:grid-cols-2">
         <DetailItem
-          label="Confirmation sent to"
+          label={t.order.confirmationSentTo}
           value={order.email}
           valueTestId="order-email"
         />
         <DetailItem
-          label="Order date"
+          label={t.order.orderDateLabel}
           value={new Date(order.created_at).toDateString()}
           valueTestId="order-date"
         />
         <DetailItem
-          label="Order number"
+          label={t.order.orderNumber}
           value={`#${order.display_id}`}
           valueTestId="order-id"
           valueDataValue={order.display_id}
         />
         <DetailItem
-          label="Order total"
+          label={t.order.orderTotalLabel}
           value={
             <span className="text-[#0F3B59]">
               {convertToLocale({
@@ -86,8 +90,16 @@ const OrderDetails = ({ order, showStatus }: OrderDetailsProps) => {
       )}
 
       <p className="mt-5 text-xs leading-5" style={{ color: BRAND_SLATE }}>
-        Need to change something? Contact our team and we&apos;ll help you sort
-        it out as quickly as possible.
+        {t.order.changeOrderPrefix}
+        <a
+          href={SUPPORT_WHATSAPP_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="font-semibold text-[#0F3B59] underline decoration-[#DBA12C] decoration-2 underline-offset-4 transition-colors hover:text-[#8A6414]"
+        >
+          {SUPPORT_PHONE_DISPLAY}
+        </a>
+        {t.order.changeOrderSuffix}
       </p>
     </div>
   )

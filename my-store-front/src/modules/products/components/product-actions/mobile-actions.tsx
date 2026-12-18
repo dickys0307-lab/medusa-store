@@ -11,6 +11,7 @@ import { BRAND_NAVY, BRAND_SLATE } from "@lib/brand"
 import OptionSelect from "./option-select"
 import { HttpTypes } from "@medusajs/types"
 import { isSimpleProduct } from "@lib/util/product"
+import { useTranslations } from "@lib/context/locale-context"
 
 type MobileActionsProps = {
   product: HttpTypes.StoreProduct
@@ -36,6 +37,7 @@ const MobileActions: React.FC<MobileActionsProps> = ({
   optionsDisabled,
 }) => {
   const { state, open, close } = useToggleState()
+  const t = useTranslations()
 
   const price = getProductPrice({
     product: product,
@@ -118,7 +120,7 @@ const MobileActions: React.FC<MobileActionsProps> = ({
                     <span>
                       {variant
                         ? Object.values(options).join(" / ")
-                        : "Select options"}
+                        : t.product.selectOptions}
                     </span>
                     <ChevronDown />
                   </div>
@@ -132,10 +134,10 @@ const MobileActions: React.FC<MobileActionsProps> = ({
                 data-testid="mobile-cart-button"
               >
                 {!variant
-                  ? "Select variant"
+                  ? t.product.selectVariant
                   : !inStock
-                  ? "Out of stock"
-                  : "Add to cart"}
+                  ? t.product.outOfStock
+                  : t.product.addToCart}
               </Button>
             </div>
           </div>

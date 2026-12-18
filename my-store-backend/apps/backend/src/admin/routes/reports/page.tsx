@@ -6,6 +6,7 @@ import {
   Heading,
   Input,
   Label,
+  Select,
   StatusBadge,
   Table,
   Text,
@@ -33,6 +34,32 @@ const REPORT_TABS: { value: ReportType; label: string }[] = [
   { value: "sales", label: "Sales & Orders" },
   { value: "inventory", label: "Inventory & Stock" },
   { value: "aftersales", label: "After-Sales & Reviews" },
+]
+
+/**
+ * Order-stage filters for the "Sales & Orders" tab. `all` means "no filter".
+ * Values mirror the backend `CustomerOrderStage` keys so the same choice applies
+ * to the table, the KPI summary and the CSV export.
+ */
+const STATUS_FILTER_OPTIONS: { value: string; label: string }[] = [
+  { value: "all", label: "Semua Status" },
+  { value: "to_pay", label: "Menunggu Bayar" },
+  { value: "processing", label: "Diproses" },
+  { value: "shipped", label: "Dikirim" },
+  { value: "completed", label: "Selesai" },
+  { value: "canceled", label: "Dibatalkan" },
+]
+
+/**
+ * Stock buckets for the "Inventory & Stock" tab. Single source of truth shared
+ * with the backend thresholds: >100 aman, 20–100 cukup, 1–19 menipis, 0 habis.
+ */
+const STOCK_FILTER_OPTIONS: { value: string; label: string }[] = [
+  { value: "all", label: "Semua Status Stok" },
+  { value: "in_stock", label: "Stok Aman (> 100)" },
+  { value: "sufficient_stock", label: "Stok Cukup (20–100)" },
+  { value: "low_stock", label: "Stok Menipis (1–19)" },
+  { value: "out_of_stock", label: "Stok Habis (0)" },
 ]
 
 const ChartIcon = () => (
@@ -88,6 +115,7 @@ type SalesRow = {
 type InventorySummary = {
   total_skus: number
   ready_stock: number
+  sufficient_stock: number
   low_stock: number
   out_of_stock: number
 }
@@ -100,7 +128,7 @@ type InventoryRow = {
   product_title: string
   product_status: string | null
   inventory_quantity: number
-  availability: "in_stock" | "low_stock" | "out_of_stock"
+  availability: "in_stock" | "sufficient_stock" | "low_stock" | "out_of_stock"
 }
 
 type AfterSalesSummary = {
@@ -251,6 +279,7 @@ const FULFILLMENT_STATUS_LABEL: Record<string, string> = {
 
 const AVAILABILITY_LABEL: Record<string, string> = {
   in_stock: "Aman",
+  sufficient_stock: "Cukup",
   low_stock: "Menipis",
   out_of_stock: "Habis",
 }
@@ -357,6 +386,8 @@ const ReportsPage = () => {
   const [activeTab, setActiveTab] = useState<ReportType>("sales")
   const [fromInput, setFromInput] = useState("")
   const [toInput, setToInput] = useState("")
+  const [statusFilter, setStatusFilter] = useState("all")
+  const [stockFilter, setStockFilter] = useState("all")
 
   const fromIso = useMemo(() => toIsoFromInput(fromInput), [fromInput])
   const toIso = useMemo(() => {
@@ -375,6 +406,14 @@ const ReportsPage = () => {
   if (toIso) {
     queryParams.set("to", toIso)
   }
+  // Only the active tab's status filter is sent, so the table, the summary
+  // cards and the CSV export all share the exact same filtered payload.
+  if (activeTab === "sales" && statusFilter !== "all") {
+    queryParams.set("status", statusFilter)
+  }
+  if (activeTab === "inventory" && stockFilter !== "all") {
+    queryParams.set("stock", stockFilter)
+  }
   const queryString = queryParams.toString()
 
   const reportQuery = useQuery({
@@ -389,6 +428,8 @@ const ReportsPage = () => {
   const clearFilters = () => {
     setFromInput("")
     setToInput("")
+    setStatusFilter("all")
+    setStockFilter("all")
   }
 
   const handleExport = () => {
@@ -403,7 +444,10 @@ const ReportsPage = () => {
 
     if (activeTab === "sales") {
       const sales = data as { summary: SalesSummary; rows: SalesRow[] }
-      filename = "laporan-penjualan.csv"
+      filename =
+        statusFilter !== "all"
+          ? `laporan-penjualan-${statusFilter}.csv`
+          : "laporan-penjualan.csv"
       headers = [
         "Order",
         "Tanggal",
@@ -428,7 +472,10 @@ const ReportsPage = () => {
       ])
     } else if (activeTab === "inventory") {
       const inv = data as { summary: InventorySummary; rows: InventoryRow[] }
-      filename = "laporan-stok.csv"
+      filename =
+        stockFilter !== "all"
+          ? `laporan-stok-${stockFilter}.csv`
+          : "laporan-stok.csv"
       headers = [
         "SKU",
         "Varian",
@@ -609,29 +656,48 @@ const ReportsPage = () => {
     const { summary, rows } = inv
     const availColor = (
       a: InventoryRow["availability"]
-    ): "green" | "orange" | "red" =>
-      a === "in_stock" ? "green" : a === "low_stock" ? "orange" : "red"
+    ): "green" | "blue" | "orange" | "red" => {
+      switch (a) {
+        case "in_stock":
+          return "green"
+        case "sufficient_stock":
+          return "blue"
+        case "low_stock":
+          return "orange"
+        default:
+          return "red"
+      }
+    }
     const availLabel = (a: InventoryRow["availability"]): string =>
       labelFor(AVAILABILITY_LABEL, a)
 
     return (
       <div className="flex flex-col gap-y-6">
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <KpiCard label="Total SKU / Varian" value={summary.total_skus} />
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
+          <KpiCard
+            label="Total SKU / Varian"
+            value={summary.total_skus}
+            hint={stockFilter !== "all" ? "sesuai filter stok" : "seluruh katalog"}
+          />
           <KpiCard
             label="Stok Aman"
             value={summary.ready_stock}
-            hint="stok > 5"
+            hint="stok > 100"
+          />
+          <KpiCard
+            label="Stok Cukup"
+            value={summary.sufficient_stock}
+            hint="stok 20–100"
           />
           <KpiCard
             label="Stok Menipis"
             value={summary.low_stock}
-            hint="stok 1–5"
+            hint="stok 1–19"
           />
           <KpiCard
             label="Stok Habis"
             value={summary.out_of_stock}
-            hint="stok ≤ 0"
+            hint="stok = 0"
           />
         </div>
 
@@ -857,6 +923,44 @@ const ReportsPage = () => {
         </div>
 
         <div className="ml-auto flex flex-wrap items-end gap-x-3 gap-y-2">
+          {activeTab === "sales" ? (
+            <div className="flex flex-col gap-y-1">
+              <Label size="xsmall" weight="plus">
+                Status Pesanan
+              </Label>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <Select.Trigger className="w-[190px]">
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Content>
+                  {STATUS_FILTER_OPTIONS.map((option) => (
+                    <Select.Item key={option.value} value={option.value}>
+                      {option.label}
+                    </Select.Item>
+                  ))}
+                </Select.Content>
+              </Select>
+            </div>
+          ) : null}
+          {activeTab === "inventory" ? (
+            <div className="flex flex-col gap-y-1">
+              <Label size="xsmall" weight="plus">
+                Status Stok
+              </Label>
+              <Select value={stockFilter} onValueChange={setStockFilter}>
+                <Select.Trigger className="w-[190px]">
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Content>
+                  {STOCK_FILTER_OPTIONS.map((option) => (
+                    <Select.Item key={option.value} value={option.value}>
+                      {option.label}
+                    </Select.Item>
+                  ))}
+                </Select.Content>
+              </Select>
+            </div>
+          ) : null}
           <div className="flex flex-col gap-y-1">
             <Label size="xsmall" weight="plus">
               Dari

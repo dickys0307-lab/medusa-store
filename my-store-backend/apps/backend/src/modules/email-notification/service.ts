@@ -1,6 +1,6 @@
 import { MedusaService } from "@medusajs/framework/utils"
 
-import { EmailNotificationLog } from "./models"
+import { EmailNotificationLog, EmailNotificationType } from "./models"
 
 /**
  * Persistence layer for the automatic email notifications. The orchestration
@@ -9,6 +9,7 @@ import { EmailNotificationLog } from "./models"
  */
 class EmailNotificationModuleService extends MedusaService({
   EmailNotificationLog,
+  EmailNotificationType,
 }) {}
 
 export default EmailNotificationModuleService

@@ -2,18 +2,23 @@ import { Metadata } from "next"
 
 import { AuthShell } from "@modules/auth/components/auth-ui"
 import LoginForm from "@modules/auth/components/login-form"
+import { getServerTranslations } from "@lib/i18n/server"
 
-export const metadata: Metadata = {
-  title: "Sign In",
-  description: "Sign in to your account.",
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslations()
+  return {
+    title: t.account.metaLoginTitle,
+    description: t.account.metaLoginDescription,
+  }
 }
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const { t } = await getServerTranslations()
   return (
     <AuthShell
-      eyebrow="Welcome back"
-      title="Sign in"
-      subtitle="Enter your details to access your orders, saved items, and faster checkout."
+      eyebrow={t.account.welcomeBack}
+      title={t.auth.signIn}
+      subtitle={t.auth.loginPageSubtitle}
     >
       <LoginForm />
     </AuthShell>

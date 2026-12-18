@@ -20,6 +20,7 @@ import {
   setCartId,
 } from "./cookies"
 import { getRegion } from "./regions"
+import { guardVoucherCodes } from "./membership"
 import { getLocale } from "@lib/data/locale-actions"
 
 /**
@@ -360,6 +361,13 @@ export async function applyPromotions(codes: string[]) {
     throw new Error("No existing cart found")
   }
 
+  // Honour the voucher access target: member-only codes need an active VIP
+  // membership, general/both codes pass through untouched.
+  const blockedReason = await guardVoucherCodes(codes)
+  if (blockedReason) {
+    throw new Error(blockedReason)
+  }
+
   const headers = {
     ...(await getAuthHeaders()),
   }
@@ -497,10 +505,15 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
  * billing address, forwarding the RajaOngkir region metadata so the delivery
  * step can immediately recalculate ongkir. Returns a result object instead of
  * redirecting so the caller can keep control of the loading state.
+ *
+ * Pass `options.keepExistingBillingAddress` when the cart already holds a
+ * meaningful billing address that must not be overwritten — the checkout
+ * auto-fill only needs to seed a missing/incomplete shipping address.
  */
 export async function applySavedAddressToCart(
   address: HttpTypes.StoreCustomerAddress,
-  email?: string
+  email?: string,
+  options?: { keepExistingBillingAddress?: boolean }
 ): Promise<{ success: boolean; error: string | null }> {
   try {
     const cartId = await getCartId()
@@ -524,13 +537,37 @@ export async function applySavedAddressToCart(
 
     await updateCart({
       shipping_address: shippingAddress,
-      billing_address: shippingAddress,
+      ...(options?.keepExistingBillingAddress
+        ? {}
+        : { billing_address: shippingAddress }),
       ...(email ? { email } : {}),
     } as HttpTypes.StoreUpdateCart)
 
     return { success: true, error: null }
   } catch (e: any) {
     return { success: false, error: e.message ?? "Gagal menerapkan alamat." }
+  }
+}
+
+/**
+ * Sets the checkout contact email on the current cart without touching the
+ * shipping/billing addresses. Used to keep the cart in sync with the signed-in
+ * customer's account email even when a shipping address is already present.
+ */
+export async function applyCartContactEmail(
+  email: string
+): Promise<{ success: boolean; error: string | null }> {
+  try {
+    const cartId = await getCartId()
+    if (!cartId) {
+      throw new Error("No existing cart found when updating the email")
+    }
+
+    await updateCart({ email } as HttpTypes.StoreUpdateCart)
+
+    return { success: true, error: null }
+  } catch (e: any) {
+    return { success: false, error: e.message ?? "Gagal menyimpan email." }
   }
 }
 

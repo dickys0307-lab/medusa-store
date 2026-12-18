@@ -16,7 +16,7 @@ import {
   toast,
 } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 /**
  * Admin panel for customer disputes (retur / refund / komplain / COD).
@@ -78,6 +78,9 @@ type OrderDispute = {
   refundable_amount: number | null
   refund_amount: number | null
   refund_method: string | null
+  refund_bank_name: string | null
+  refund_account_number: string | null
+  refund_account_holder: string | null
   refund_reference: string | null
   refund_note: string | null
   refund_status: string | null
@@ -98,7 +101,19 @@ type OrderSummary = {
   total: number | null
 }
 
-type DisputeDetail = { dispute: OrderDispute; order: OrderSummary | null }
+type DisputeDetail = {
+  dispute: OrderDispute
+  order: OrderSummary | null
+  /** Customer's saved refund bank account (auto-fill source for record_refund). */
+  refund_account: RefundAccount | null
+  has_refund_account: boolean
+}
+
+type RefundAccount = {
+  bank_name: string | null
+  account_number: string | null
+  account_holder: string | null
+}
 
 type ReviewAction =
   | "start_review"
@@ -141,6 +156,8 @@ const STATUS_COLOR: Record<
   resolved: "green",
 }
 
+// Labels keep every method so legacy records stay readable. New refunds are
+// always settled by manual bank transfer, so no method picker is shown.
 const REFUND_METHOD_LABEL: Record<RefundMethod, string> = {
   bank_transfer: "Transfer Bank",
   ewallet: "E-Wallet",
@@ -148,14 +165,6 @@ const REFUND_METHOD_LABEL: Record<RefundMethod, string> = {
   cash_on_delivery: "Tunai (COD)",
   other: "Lainnya",
 }
-
-const REFUND_METHODS: RefundMethod[] = [
-  "bank_transfer",
-  "ewallet",
-  "gateway",
-  "cash_on_delivery",
-  "other",
-]
 
 const RESOLUTION_LABEL: Record<string, string> = {
   return_item: "Pengembalian Barang",
@@ -274,8 +283,9 @@ const DisputesPage = () => {
   const [adminNote, setAdminNote] = useState("")
   const [rejectionReason, setRejectionReason] = useState("")
   const [refundAmount, setRefundAmount] = useState("")
-  const [refundMethod, setRefundMethod] = useState<RefundMethod>("bank_transfer")
-  const [refundReference, setRefundReference] = useState("")
+  const [refundBankName, setRefundBankName] = useState("")
+  const [refundAccountNumber, setRefundAccountNumber] = useState("")
+  const [refundAccountHolder, setRefundAccountHolder] = useState("")
   const [refundNote, setRefundNote] = useState("")
 
   const queryParams = new URLSearchParams()
@@ -309,8 +319,9 @@ const DisputesPage = () => {
     setAdminNote("")
     setRejectionReason("")
     setRefundAmount("")
-    setRefundMethod("bank_transfer")
-    setRefundReference("")
+    setRefundBankName("")
+    setRefundAccountNumber("")
+    setRefundAccountHolder("")
     setRefundNote("")
   }
 
@@ -318,6 +329,23 @@ const DisputesPage = () => {
     setSelectedId(null)
     resetForm()
   }
+
+  // Auto-fill the bank account fields from the customer's saved refund account
+  // when the admin opens the "Catat Refund" form. Only fills empty fields so a
+  // manual edit is never overwritten on re-render.
+  const refundAccount = detail?.refund_account ?? null
+  useEffect(() => {
+    if (action !== "record_refund" || !refundAccount) {
+      return
+    }
+    setRefundBankName((current) => current || refundAccount.bank_name || "")
+    setRefundAccountNumber(
+      (current) => current || refundAccount.account_number || ""
+    )
+    setRefundAccountHolder(
+      (current) => current || refundAccount.account_holder || ""
+    )
+  }, [action, refundAccount])
 
   const reviewMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) =>
@@ -371,9 +399,17 @@ const DisputesPage = () => {
         return
       }
       payload.refund_amount = amount
-      payload.refund_method = refundMethod
-      if (refundReference.trim()) {
-        payload.refund_reference = refundReference.trim()
+      // Refunds are always settled by manual bank transfer now that the
+      // destination account is captured above, so the method is fixed.
+      payload.refund_method = "bank_transfer"
+      if (refundBankName.trim()) {
+        payload.refund_bank_name = refundBankName.trim()
+      }
+      if (refundAccountNumber.trim()) {
+        payload.refund_account_number = refundAccountNumber.trim()
+      }
+      if (refundAccountHolder.trim()) {
+        payload.refund_account_holder = refundAccountHolder.trim()
       }
       if (refundNote.trim()) {
         payload.refund_note = refundNote.trim()
@@ -385,8 +421,7 @@ const DisputesPage = () => {
 
   const availableActions = dispute ? ACTIONS_BY_STATUS[dispute.status] ?? [] : []
   const isCodDispute = Boolean(dispute?.is_cod)
-  const refundingAsCod =
-    action === "record_refund" && (isCodDispute || refundMethod === "cash_on_delivery")
+  const refundingAsCod = action === "record_refund" && isCodDispute
 
   return (
     <Container className="divide-y p-0">
@@ -763,9 +798,18 @@ const DisputesPage = () => {
                             ] ?? dispute.refund_method
                           : "—"}
                       </Text>
-                      {dispute.refund_reference && (
+                      {(dispute.refund_bank_name ||
+                        dispute.refund_account_number ||
+                        dispute.refund_account_holder) && (
                         <Text size="xsmall" className="text-ui-fg-subtle">
-                          Referensi: {dispute.refund_reference}
+                          Rekening:{" "}
+                          {[
+                            dispute.refund_bank_name,
+                            dispute.refund_account_number,
+                            dispute.refund_account_holder,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </Text>
                       )}
                       {dispute.refund_note && (
@@ -855,54 +899,84 @@ const DisputesPage = () => {
                                   ter-capture.
                                 </Text>
                               )}
-                              <div className="grid grid-cols-2 gap-4">
-                                <div className="flex flex-col gap-y-2">
-                                  <Label size="small" weight="plus">
-                                    Nominal Refund (wajib)
-                                  </Label>
-                                  <Input
-                                    type="number"
-                                    min={0}
-                                    value={refundAmount}
-                                    onChange={(event) =>
-                                      setRefundAmount(event.target.value)
-                                    }
-                                    placeholder="cth. 150000"
-                                  />
-                                </div>
-                                <div className="flex flex-col gap-y-2">
-                                  <Label size="small" weight="plus">
-                                    Metode Pencatatan (wajib)
-                                  </Label>
-                                  <Select
-                                    value={refundMethod}
-                                    onValueChange={(value) =>
-                                      setRefundMethod(value as RefundMethod)
-                                    }
+                              <div className="bg-ui-bg-subtle rounded-lg px-4 py-3">
+                                <Text size="small" weight="plus">
+                                  Rekening Tujuan Refund (transfer manual)
+                                </Text>
+                                {detail?.has_refund_account ? (
+                                  <Text
+                                    size="xsmall"
+                                    className="mt-1 text-ui-fg-subtle"
                                   >
-                                    <Select.Trigger>
-                                      <Select.Value />
-                                    </Select.Trigger>
-                                    <Select.Content>
-                                      {REFUND_METHODS.map((method) => (
-                                        <Select.Item key={method} value={method}>
-                                          {REFUND_METHOD_LABEL[method]}
-                                        </Select.Item>
-                                      ))}
-                                    </Select.Content>
-                                  </Select>
+                                    Terisi otomatis dari data rekening yang
+                                    disimpan pelanggan. Anda masih bisa
+                                    mengubahnya bila perlu.
+                                  </Text>
+                                ) : (
+                                  <Text
+                                    size="xsmall"
+                                    className="mt-1 text-ui-fg-subtle"
+                                  >
+                                    Pelanggan belum mengisi data rekening di
+                                    akunnya. Isi manual di bawah untuk
+                                    melanjutkan transfer.
+                                  </Text>
+                                )}
+                                <div className="mt-3 grid grid-cols-2 gap-4">
+                                  <div className="flex flex-col gap-y-2">
+                                    <Label size="small" weight="plus">
+                                      Bank
+                                    </Label>
+                                    <Input
+                                      value={refundBankName}
+                                      onChange={(event) =>
+                                        setRefundBankName(event.target.value)
+                                      }
+                                      placeholder="cth. BCA"
+                                    />
+                                  </div>
+                                  <div className="flex flex-col gap-y-2">
+                                    <Label size="small" weight="plus">
+                                      Nomor Rekening
+                                    </Label>
+                                    <Input
+                                      value={refundAccountNumber}
+                                      onChange={(event) =>
+                                        setRefundAccountNumber(
+                                          event.target.value
+                                        )
+                                      }
+                                      placeholder="cth. 1234567890"
+                                    />
+                                  </div>
+                                  <div className="flex flex-col gap-y-2 col-span-2">
+                                    <Label size="small" weight="plus">
+                                      Atas Nama
+                                    </Label>
+                                    <Input
+                                      value={refundAccountHolder}
+                                      onChange={(event) =>
+                                        setRefundAccountHolder(
+                                          event.target.value
+                                        )
+                                      }
+                                      placeholder="Nama pemilik rekening"
+                                    />
+                                  </div>
                                 </div>
                               </div>
                               <div className="flex flex-col gap-y-2">
                                 <Label size="small" weight="plus">
-                                  Referensi (opsional)
+                                  Nominal Refund (wajib)
                                 </Label>
                                 <Input
-                                  value={refundReference}
+                                  type="number"
+                                  min={0}
+                                  value={refundAmount}
                                   onChange={(event) =>
-                                    setRefundReference(event.target.value)
+                                    setRefundAmount(event.target.value)
                                   }
-                                  placeholder="No. transfer / ID refund / catatan kas"
+                                  placeholder="cth. 150000"
                                 />
                               </div>
                               <div className="flex flex-col gap-y-2">

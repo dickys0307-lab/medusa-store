@@ -10,12 +10,15 @@ import { SubmitButton } from "@modules/checkout/components/submit-button"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import GoogleButton from "@modules/auth/components/google-button"
 import { requestSignupOtp } from "@lib/data/customer"
+import { format, useTranslations } from "@lib/context/locale-context"
+import { STOREFRONT_NAME } from "@lib/brand"
 
 type Props = {
   setCurrentView: (view: LOGIN_VIEW) => void
 }
 
 const Register = ({ setCurrentView }: Props) => {
+  const t = useTranslations()
   const [message, formAction] = useActionState(requestSignupOtp, null)
   const router = useRouter()
   const params = useParams()
@@ -34,7 +37,7 @@ const Register = ({ setCurrentView }: Props) => {
 
   const errorText =
     message && typeof message === "object" && !(message as any).success
-      ? (message as any).message || "Gagal mengirim OTP."
+      ? (message as any).message || t.account.otpSendFailed
       : typeof message === "string"
       ? message
       : null
@@ -44,21 +47,21 @@ const Register = ({ setCurrentView }: Props) => {
       <form className="flex w-full flex-col" action={formAction}>
         <div className="flex flex-col w-full gap-y-2">
           <Input
-            label="First name"
+            label={t.account.firstName}
             name="first_name"
             required
             autoComplete="given-name"
             data-testid="first-name-input"
           />
           <Input
-            label="Last name"
+            label={t.account.lastName}
             name="last_name"
             required
             autoComplete="family-name"
             data-testid="last-name-input"
           />
           <Input
-            label="Email"
+            label={t.account.email}
             name="email"
             required
             type="email"
@@ -66,14 +69,14 @@ const Register = ({ setCurrentView }: Props) => {
             data-testid="email-input"
           />
           <Input
-            label="Phone"
+            label={t.account.phone}
             name="phone"
             type="tel"
             autoComplete="tel"
             data-testid="phone-input"
           />
           <Input
-            label="Password"
+            label={t.account.password}
             name="password"
             required
             type="password"
@@ -83,43 +86,43 @@ const Register = ({ setCurrentView }: Props) => {
         </div>
         <ErrorMessage error={errorText} data-testid="register-error" />
         <span className="mt-6 text-center text-xs leading-5 text-[#5B7080]">
-          By creating an account, you agree to Norda&apos;s{" "}
+          {format(t.account.termsIntro, { brand: STOREFRONT_NAME })}
           <LocalizedClientLink href="/content/privacy-policy" prefetch className="brand-link">
-            Privacy Policy
+            {t.account.privacyPolicy}
           </LocalizedClientLink>{" "}
-          and{" "}
+          {t.account.termsAnd}{" "}
           <LocalizedClientLink href="/content/terms-of-use" prefetch className="brand-link">
-            Terms of Use
+            {t.account.termsOfUse}
           </LocalizedClientLink>
-          .
+          {format(t.account.termsOutro, { brand: STOREFRONT_NAME })}.
         </span>
         <SubmitButton
           className="mt-6 w-full !rounded-circle !border-[#0F3B59] !bg-[#0F3B59] !text-white !shadow-none hover:!bg-[#0B2E45]"
           data-testid="register-button"
         >
-          Register & Kirim OTP
+          {t.account.registerCta}
         </SubmitButton>
       </form>
 
       <div className="mt-6 flex w-full items-center gap-x-3">
         <span className="h-px flex-1 bg-[#E6E9EB]" />
         <span className="text-xsmall-regular uppercase tracking-[0.2em] text-[#7D929E]">
-          or
+          {t.auth.or}
         </span>
         <span className="h-px flex-1 bg-[#E6E9EB]" />
       </div>
 
       <div className="mt-4 w-full">
-        <GoogleButton label="Continue with Google" />
+        <GoogleButton label={t.auth.continueGoogle} />
       </div>
 
       <span className="mt-6 text-center text-sm text-[#5B7080]">
-        Already a member?{" "}
+        {t.auth.haveAccount}{" "}
         <button
           onClick={() => setCurrentView(LOGIN_VIEW.SIGN_IN)}
           className="brand-link font-semibold"
         >
-          Sign in
+          {t.auth.signIn}
         </button>
       </span>
     </div>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 
 import { BRAND_NAVY } from "@lib/brand"
+import { useTranslations } from "@lib/context/locale-context"
 
 type Remaining = {
   hours: number
@@ -32,6 +33,7 @@ const pad = (value: number) => value.toString().padStart(2, "0")
  * mismatch (server time differs from the visitor's clock).
  */
 export default function FlashSaleCountdown({ endsAt }: { endsAt: string }) {
+  const t = useTranslations()
   const target = new Date(endsAt).getTime()
   const [remaining, setRemaining] = useState<Remaining | null>(null)
 
@@ -50,15 +52,15 @@ export default function FlashSaleCountdown({ endsAt }: { endsAt: string }) {
   }
 
   const units = [
-    { label: "Hrs", value: pad(remaining?.hours ?? 0) },
-    { label: "Min", value: pad(remaining?.minutes ?? 0) },
-    { label: "Sec", value: pad(remaining?.seconds ?? 0) },
+    { label: t.home.countdownHours, value: pad(remaining?.hours ?? 0) },
+    { label: t.home.countdownMinutes, value: pad(remaining?.minutes ?? 0) },
+    { label: t.home.countdownSeconds, value: pad(remaining?.seconds ?? 0) },
   ]
 
   return (
     <div
       className="flex h-9 items-center gap-1.5"
-      aria-label="Waktu tersisa flash sale"
+      aria-label={t.home.countdownAria}
     >
       {units.map((unit, index) => (
         <div key={unit.label} className="flex items-center gap-1.5">
